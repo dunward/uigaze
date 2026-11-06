@@ -1,0 +1,65 @@
+{
+  "conference": "CHI 2027",
+  "submission_number": "9766",
+  "title": "UIGaze: How Closely Can VLMs Approximate Human Visual Attention on User Interfaces?",
+  "purpose": "Unmodified submission baseline for revision comparison.",
+  "preserved_on": "2026-11-07",
+  "timezone": "Asia/Seoul",
+  "repository_head_before_preservation": "6ceb2af435d97fedf4f82fe0c8ae560c46c3128f",
+  "pdf_provenance": "The author supplied this PDF and confirmed it was downloaded from the submitted paper in PCS.",
+  "source_provenance": "Copied byte-for-byte from paper_upload; the manuscript and bibliography also match the repository-root copies.",
+  "comparison": {
+    "method": "Compared normalized manuscript prose, table data, captions and reference titles against the supplied PDF; compared embedded vector drawing streams and raster pixels against the figure assets.",
+    "prose_paragraphs": 92,
+    "tables": 9,
+    "table_data_rows": 70,
+    "captions": 13,
+    "reference_titles": 30,
+    "matching_vector_figures": 3,
+    "matching_raster_assets": 2,
+    "finding": "No content differences found in the compared material; pagination and floating figures/tables were accounted for.",
+    "limitation": "A fresh LaTeX build and byte-for-byte comparison of compiled PDFs were not performed."
+  },
+  "files": [
+    {
+      "path": "chi27a-sub9766-i13.pdf",
+      "bytes": 5600386,
+      "sha256": "25da81b0d8be7817715c7ccc83891854e6582cfdd64aac729e5ba48f6054d17f"
+    },
+    {
+      "path": "figures/fig_category_cc.pdf",
+      "bytes": 15374,
+      "sha256": "fceba9b3b2b4e63434e79316607e3065ee82c22cd19359837f0f7e49cf1bc4e5"
+    },
+    {
+      "path": "figures/fig_duration_cc.pdf",
+      "bytes": 17670,
+      "sha256": "d263c7ed08665509e86dabf6c1fb3c2d5e37fad0987727daa08349dcaae099a3"
+    },
+    {
+      "path": "figures/fig_qualitative_best.png",
+      "bytes": 1735849,
+      "sha256": "05e4ab3cc219080ca1dc736cda140652158ccaf30143a1019e3d738ee95e58cb"
+    },
+    {
+      "path": "figures/fig_qualitative_worst.png",
+      "bytes": 1457651,
+      "sha256": "01d344232add1624d0f489942d7fea7924e1dac3f2acdf30c8ebd5945b4133ec"
+    },
+    {
+      "path": "figures/fig_scale_artifact.pdf",
+      "bytes": 12575,
+      "sha256": "d6bea973c62733fc1b685bc7c4f7091256fd7703b135cfad1a781bb657f4d7c9"
+    },
+    {
+      "path": "overleaf_revised.tex",
+      "bytes": 81448,
+      "sha256": "25a3920bd5d98f1424af6acb90dfff60869aa1f6e5d44b8c135099c2d66fd978"
+    },
+    {
+      "path": "references.bib",
+      "bytes": 16137,
+      "sha256": "40df4f6585ff52cca5c9ab1e7fe64ac206372eea77410b4a29858de299f5b4e0"
+    }
+  ]
+}

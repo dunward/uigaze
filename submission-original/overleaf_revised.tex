@@ -1,0 +1,557 @@
+\documentclass[manuscript,review,anonymous]{acmart}
+
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+\begin{document}
+
+\title{UIGaze: How Closely Can VLMs Approximate Human Visual Attention on User Interfaces?}
+
+\author{Min Song}
+\email{elik@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\author{Yoonseong Lee}
+\email{lordon@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\author{Yeonhu Seo}
+\email{sean@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\renewcommand{\shortauthors}{Song et al.}
+
+\begin{abstract}
+Vision Language Models (VLMs) can describe what is in an interface, but whether they can predict \emph{where people look} in one is unknown. We present UIGaze, a study of how closely VLM gaze predictions align with human visual attention on user interfaces, using the UEyes eye-tracking dataset (1,980 UI screenshots across four categories; 62 participants). Nine VLMs are evaluated in a zero-shot coordinate-prediction pipeline (1,980 images $\times$ 9 models $\times$ 3 runs $\times$ 3 durations), and their predictions are compared against ground truth using five saliency metrics. Crucially, we evaluate against two reference points that prior VLM-saliency work omits: a content-blind dataset prior, and a human split-half ceiling. Against these, raw distributional metrics are revealed to be largely uninformative---a prior that never sees the image matches or beats every model on correlation, similarity and AUC, and is exceeded only on NSS, and only by the best model---so we report partial correlation controlling for that prior. Four results follow. First, VLMs contribute image-specific information beyond the prior, and that contribution grows monotonically with viewing duration (best model: 0.141 $\rightarrow$ 0.255 $\rightarrow$ 0.342 at 1s/3s/7s), while remaining well below the human ceiling; a prompt ablation shows this temporal gap cannot be closed by instruction. Second, what models capture is the consensual component of attention: their per-image accuracy tracks how strongly human viewers agree with one another ($r=0.53$; $0.38$ after correcting for ground-truth reliability), whereas the prior---at comparable raw correlation---is uncoupled from human consensus ($r=-0.02$). Third, alignment varies systematically with UI structure: desktop interfaces are easiest both for models and for human viewers, but on our primary metric web interfaces rank weakest or second-weakest for every model despite being the second most consensual category for humans. Fourth, a UI-interaction-specialized model is anti-predictive of human fixations (AUC below chance), dissociating interaction competence from attention modeling. Along the way we characterize human UI viewing itself: agreement between viewers is low at 1s (0.485) and rises to 0.681 at 7s, and interface gaze is convention-driven to a degree that makes prior-uncontrolled evaluation misleading. We additionally report a measurement threat we encountered and corrected: three models silently answered on non-normalized coordinate scales, which depressed their scores by up to 0.24 CC and would have supported a false conclusion about an entire model family. All code, raw model responses, predictions, and evaluation results are publicly available.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10003120.10003121.10003125.10011752</concept_id>
+  <concept_desc>Human-centered computing~Empirical studies in HCI</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10003120.10003121.10003122.10003334</concept_id>
+  <concept_desc>Human-centered computing~User studies</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Human-centered computing~Empirical studies in HCI}
+\ccsdesc[300]{Human-centered computing~User studies}
+
+\keywords{Vision Language Models, Saliency Prediction, Eye Tracking, User Interface}
+
+\maketitle
+
+\section{Introduction}
+
+Understanding where users direct their visual attention is fundamental to effective UI design. Saliency maps visualize these attention patterns and have become an essential tool in UX analysis, informing layout decisions, visual hierarchy, and the placement of critical interface elements. However, generating accurate saliency maps traditionally requires collecting real user data through eye-tracking studies or large-scale interaction analytics, both of which demand significant time, cost, and participant access. For products in pre-launch stages or with limited user bases, these approaches are effectively unusable.
+
+Vision Language Models (VLMs) offer a potential alternative. With their ability to understand and reason about visual content, VLMs could predict where users are likely to look on a UI without requiring any real traffic. Meanwhile, dedicated saliency prediction models such as UMSI~\cite{fosco2020umsi} and DeepGaze~\cite{linardos2021deepgaze2e} have shown strong performance on this task, but they require training on domain-specific eye-tracking data. VLMs, by contrast, can operate in a zero-shot setting---taking a UI screenshot and directly predicting gaze points without any prior training on saliency data.
+
+In this paper, we present UIGaze, a study investigating to what extent VLMs can approximate human visual attention on user interfaces. We use the UEyes dataset~\cite{jiang2023ueyes}, which contains 1,980 UI screenshots across four categories (webpage, desktop, mobile, poster) with eye-tracking data from 62 participants, as our ground truth. Nine state-of-the-art VLMs are evaluated through a zero-shot coordinate prediction pipeline, where each model generates gaze point coordinates that are converted into saliency maps via Gaussian blurring and compared against ground truth.
+
+A central methodological commitment separates this study from prior VLM-saliency evaluations: we do not report model scores in isolation. Saliency metrics on UI data are inflated by a strong, well-documented spatial prior---human gaze on interfaces concentrates near the top and center regardless of content---so a model can post a respectable correlation without having looked at the image in any meaningful way. We therefore evaluate every model against a \emph{content-blind dataset prior} (the mean ground-truth map of all other images in the same category) and against a \emph{human split-half ceiling} computed from the raw eye-tracking logs. The prior turns out to be a demanding baseline: no model significantly exceeds it in raw correlation at any viewing duration. Our primary metric is consequently the partial correlation between prediction and ground truth controlling for that prior, which isolates the image-specific information a model actually contributes.
+
+Our study reveals four findings about how VLMs relate to human visual attention on user interfaces. (1) VLMs approximate exploratory attention but fail to model initial fixations: beyond-prior alignment grows monotonically with viewing duration for every general-purpose model, and a prompt ablation shows that explicitly instructing a model to predict the first second of viewing does \emph{not} selectively improve early-duration alignment---the temporal gap is a property of what these models compute, not an artifact of how we asked. (2) What VLMs capture is the \emph{consensual} component of attention: per-image model alignment correlates strongly with how much human viewers agree with one another ($r = 0.53$ for the best model; $0.38$ after correcting for ground-truth reliability), while the dataset prior---despite matching that model's raw correlation---is entirely uncoupled from human consensus ($r = -0.02$). (3) Alignment is shaped by UI structure, and only partly in step with human consensus: desktop interfaces yield both the strongest model alignment and the highest inter-observer agreement, but web interfaces---where humans agree second-most---rank weakest or second-weakest for every model on the primary metric, a dissociation we take up in Section~\ref{sec:consensus}. (4) UI interaction capability and attention prediction are dissociable: UI-TARS 1.5, designed for autonomous UI operation, ranks last on every metric and is \emph{anti}-predictive of fixation locations (AUC $=0.425$, below the $0.5$ chance level).
+
+Our reference measurements additionally yield two observations about human interface viewing that do not depend on any model. Viewers agree only weakly about where to look first (inter-observer CC $=0.485$ at 1s) and converge substantially over time ($0.681$ at 7s), so early UI gaze is considerably more idiosyncratic than aggregated heatmaps convey. And interface gaze is heavily convention-driven: a category-level mean map predicts an unseen image at CC $=0.403$ while a fitted center Gaussian reaches only $0.191$, indicating that what makes UI gaze predictable is interface-type layout structure rather than generic centrality.
+
+We further report a measurement threat that we encountered, diagnosed, and corrected mid-study. Three of the nine models frequently answered on coordinate scales other than the requested normalized one---percentages, a 0--1000 grid, or absolute pixels, sometimes mixing scales between the two axes of a single response. Our initial parser clamped these out-of-range values to the image border, depressing those models' scores by up to $0.24$ CC and making an entire model family appear nearly incapable of the task. Because the failure is invisible in aggregate metrics, we document the diagnosis, release all raw model responses, and treat it as a validity threat for any study that elicits coordinates from a VLM. All code, model predictions, raw responses, and evaluation results are publicly available at \url{https://anonymous.4open.science/r/submission-78B5}.
+
+\section{Related Work}
+
+\subsection{Saliency Prediction Models}
+
+Computational saliency prediction has been driven primarily by deep learning approaches. UMSI~\cite{fosco2020umsi} proposed a unified model for predicting visual importance across graphic design types, extending earlier work that learned importance for graphic designs and data visualizations from crowdsourced annotations~\cite{bylinskii2017importance}. DeepGaze IIE~\cite{linardos2021deepgaze2e} leveraged transfer learning from ImageNet-trained backbones to achieve state-of-the-art fixation prediction, and SAM~\cite{cornia2018sam} introduced an attentive mechanism for saliency map generation. A parallel line of work predicts \emph{scanpaths} rather than aggregate maps: EyeFormer~\cite{jiang2024eyeformer} predicts personalized fixation sequences on interfaces and applies them to GUI layout optimization, DeepGaze III~\cite{deepgaze3} models free-viewing scanpaths on natural images, and CLIP representations have been used to predict scanpaths zero-shot, evaluated against unsupervised attention models but without a prior or ceiling reference~\cite{zanca2023clip}. These models achieve strong performance but require training on large-scale eye-tracking datasets. Jiang et al.~\cite{jiang2023ueyes} demonstrated that retraining UMSI on UI-specific eye-tracking data (UEyes) significantly improved its accuracy---from 0.778 to 0.878 AUC---highlighting the importance of domain-specific training for UI saliency prediction.
+
+\subsection{Baselines and Ceilings in Saliency Evaluation}
+
+The saliency literature has long recognized that raw metric values are difficult to interpret without reference points. Center bias---the tendency of fixations to cluster near the image center---is strong enough that a fixed Gaussian blob is a competitive predictor on many natural-image benchmarks~\cite{tatler2007central, judd2012benchmark}, and benchmark protocols therefore report chance, center, and permutation baselines alongside model scores~\cite{bylinskii2019metrics}. Which metric is used matters as much as which baseline: Bylinskii et al.~\cite{bylinskii2019metrics} show that the standard metrics disagree systematically about model quality depending on how they treat false positives and dataset bias, and K\"ummerer et al.~\cite{kummerer2015information} argue that these discrepancies dissolve once models are formulated probabilistically and compared by information gain over a baseline---an argument structurally analogous to the prior-controlled measure we adopt.
+
+The complementary reference point is the inter-observer ceiling: how well one group of human viewers predicts another~\cite{judd2012benchmark}, an estimate that remains an active methodological question~\cite{agrawal2026ceiling}. UI screenshots have an even stronger spatial prior than natural images, since interface conventions place navigation and headings in predictable regions---a regularity documented in the UX literature as stereotyped scanning patterns and as blindness to content in conventionally advertising-occupied regions~\cite{nielsen2010eyetracking, benway1998banner}. Despite this, the VLM gaze-prediction work closest to ours reports absolute scores against only a chance reference~\cite{wang2026gaze}, and neighbouring evaluations of VLM saliency perception and zero-shot scanpath prediction likewise report neither a prior nor a ceiling~\cite{salbench2025, zanca2023clip}. We adopt both a prior and a ceiling, and additionally report partial correlation controlling for the dataset prior.
+
+\subsection{UI Eye-Tracking Datasets}
+
+Several datasets provide ground truth for visual saliency research. MIT300~\cite{judd2012benchmark} and CAT2000~\cite{borji2015cat2000} are widely used benchmarks but focus on natural images rather than user interfaces. SALICON~\cite{jiang2015salicon} offers large-scale annotations on MS COCO images using mouse-contingent tracking as a proxy for eye movements, and BubbleView~\cite{kim2017bubbleview} validated a related click-based interface against eye tracking across image types including webpages and graphic designs---both trading precision for scale. Within the interface domain, FiWI~\cite{shen2014webpage} provided early fixation data on webpage screenshots at small scale, while large UI corpora such as Rico~\cite{deka2017rico} offer layout and interaction data at scale but no gaze measurements. UEyes~\cite{jiang2023ueyes, jiang2024ueyesdataset} addresses the gap in UI-specific saliency data by providing eye-tracking recordings from 62 participants viewing 1,980 UI screenshots across four categories: webpage, desktop, mobile, and poster. It remains the most comprehensive publicly available eye-tracking dataset for user interfaces, with multi-duration saliency maps (1s, 3s, 7s) captured using a high-fidelity in-lab eye tracker, and it releases the per-participant fixation logs that we use to estimate the human ceiling.
+
+\subsection{VLMs and Visual Saliency}
+
+Recent work has begun to explore the intersection of VLMs and visual saliency. SalBench~\cite{salbench2025} evaluates whether VLMs can detect visually salient features such as odd-one-out patterns in synthetic images, finding that even GPT-4o achieves only 47.6\% accuracy on such tasks. While this task differs from saliency map prediction, it provides an early indication of VLMs' limitations in visual saliency understanding, consistent with broader findings that VLMs remain substantially below human performance on comprehensive spatial reasoning~\cite{jia2025omnispatial}. Closest to our setting, Wang and Vallejo~\cite{wang2026gaze} prompt four generative VLMs (GPT-4o, two Gemini variants, and Claude) for weighted normalized-coordinate predictions in JSON, rasterize them with Gaussian smoothing, and compare the resulting maps against aggregated human gaze on 33 everyday scenes containing potential hazards---an elicitation pipeline independently near-identical to ours (Section~\ref{sec:pipeline}). Their evaluation, however, reports CC, NSS, KL, and AUC-Judd against a 0.5-chance AUC reference alone, and cites a literature range for inter-observer agreement rather than estimating a ceiling from its own data. The absolute numbers look strong---AUC-Judd of 0.806 for GPT-4o and 0.840 for Gemini Pro---and that is precisely the difficulty: on our UI data a content-blind prior alone reaches AUC 0.694, so without such references a reader cannot tell how much of an impressive-looking score is attributable to the model. The domains differ, so the numbers are not directly comparable; the missing references are the point. Our study asks the same question at larger scale (62 participants and 1,980 images, against 10 and 33) with prior and ceiling in place.
+
+A separate and rapidly growing line of work equips VLMs to operate interfaces. SeeClick~\cite{screenspot2024}, which introduced the ScreenSpot benchmark, and Ferret-UI~\cite{you2024ferretui} assess and improve UI element grounding---locating specific elements given natural language descriptions---while UI-TARS~\cite{qin2025uitars} trains native agents to execute multi-step GUI action sequences. These systems are evaluated on task success and grounding accuracy, not on correspondence with human gaze; whether interface competence entails attention modeling is, to our knowledge, untested. Our evaluation of UI-TARS 1.5 alongside general-purpose models addresses exactly this question.
+
+A third relevant thread asks whether language models can stand in for human participants at all. Recent HCI work evaluates LLMs as generators of synthetic study data~\cite{hamalainen2023synthetic} and as simulated qualitative participants~\cite{kapania2025simulacrum}, generally finding surface plausibility alongside systematic divergence from real responses. Gaze prediction offers an unusually well-posed instance of this question, because the human behavior in question is measured rather than self-reported.
+
+However, no existing work investigates this alignment on user interfaces---where, as we show, gaze is convention-driven to a degree that makes uncontrolled scores especially misleading---using real eye-tracking data as ground truth. UIGaze addresses this gap by analyzing the behavioral alignment between VLM predictions and human attention patterns on the UEyes dataset.
+
+\subsection{Output Format Compliance in VLMs}
+
+A practical prerequisite for eliciting structured spatial output from a VLM is that the model answers in the requested format and units. Systems for grounding and agentic UI control each adopt a coordinate convention of their own---normalized fractions, thousandth-grids, or raw pixels~\cite{screenspot2024, qin2025uitars}---and in our experience these conventions are not documented consistently across providers, nor is a model's default convention necessarily the one a prompt requests. Separately, constraining a model to a rigid output format is known to affect the quality of what it produces~\cite{tam2024format}, so format handling is not a neutral implementation detail in studies that elicit structured output. To our knowledge, the downstream consequence for measurement validity in saliency-style evaluations has not been quantified. Section~\ref{sec:scale} reports a case in which silent unit mismatch, combined with a conventional clamping parser, produced a spurious empirical conclusion.
+
+\section{Methodology}
+
+\subsection{Dataset}
+
+We use the UEyes dataset~\cite{jiang2023ueyes}, a large-scale eye-tracking dataset comprising 1,980 UI screenshots across four categories: webpage, desktop UI, mobile UI, and poster, with 495 images per category. Eye-tracking data was collected from 62 participants using a high-fidelity in-lab eye tracker, with each participant viewing images for 7 seconds. The dataset provides ground truth saliency maps at three viewing durations---1 second, 3 seconds, and 7 seconds---representing progressively more exploratory gaze behavior, together with binary fixation maps and per-participant fixation logs. We evaluate against all three durations to examine how VLM predictions relate to different stages of visual attention.
+
+\subsection{VLM Pipeline}
+\label{sec:pipeline}
+
+Our pipeline consists of three stages. First, a UI screenshot is sent to a VLM along with a zero-shot prompt instructing the model to predict 30--50 gaze points as a JSON array of normalized coordinates (x, y) with associated intensity values. Second, the predicted coordinates are projected onto a canvas matching the original image dimensions. Third, a Gaussian blur with $\sigma$=40px is applied to each point, weighted by its intensity, to produce a continuous saliency map. We adopt $\sigma$=40px to match the UEyes heatmap generation parameters, following the conventional approximation of 1\textdegree{} visual angle; a sensitivity analysis over $\sigma \in \{20, 40, 60\}$ shows that this choice is not load-bearing (Appendix~\ref{app:sigma}). We use a coordinate-based approach rather than image generation because generated images alter the original UI, making pixel-level comparison with ground truth infeasible.
+
+Responses are parsed with per-response, per-axis coordinate-scale inference rather than clamping; the motivation and consequences are reported in Section~\ref{sec:scale}.
+
+\subsection{Models}
+
+We evaluate nine VLMs from five providers, spanning both flagship and lightweight variants to examine how model capability relates to the degree of alignment with human attention. Table~\ref{tab:models} lists all models with their snapshot dates. All models are accessed through the OpenRouter API, providing a unified interface across providers.
+
+\begin{table}[h]
+\centering
+\caption{VLMs evaluated in this study with their model snapshots.}
+\label{tab:models}
+\begin{tabular}{llc}
+\toprule
+\textbf{Provider} & \textbf{Model} & \textbf{Snapshot} \\
+\midrule
+OpenAI & GPT-5.4 & 2026-03-05 \\
+OpenAI & GPT-5.4-mini & 2026-03-17 \\
+Google & Gemini 3.1 Pro & 2026-02-19 \\
+Google & Gemini 3.1 Flash Lite & 2026-03-03 \\
+Anthropic & Claude Opus 4.6 & 2026-02-05 \\
+Anthropic & Claude Sonnet 4.6 & 2026-02-17 \\
+Qwen & Qwen 3.5 Plus & 2026-02-16 \\
+Qwen & Qwen 3.5 Flash & 2026-02-24 \\
+ByteDance & UI-TARS 1.5 & --$^*$ \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.5em}
+
+\noindent\small{$^*$ No snapshot date available in the model identifier. UI-TARS 1.5 is a release subsequent to the UI-TARS report~\cite{qin2025uitars}; we access the openly released checkpoint via the identifier \texttt{bytedance/ui-tars-1.5-7b}, which also fixes the 7B parameter scale cited in Section~\ref{sec:uitars}.}
+\end{table}
+
+\subsection{Baselines and Human Ceiling}
+\label{sec:baselines}
+
+To make metric values interpretable we evaluate four non-VLM references under the identical pipeline and metrics.
+
+\textbf{Chance and noise.} Per-pixel uniform noise, which calibrates the lower end of each metric (CC $\approx 0$, NSS $\approx 0$, AUC $\approx 0.5$) and is the chance reference reported throughout. We also evaluated a constant uniform map; it gives the same CC and NSS but leaves AUC undefined, since a map with no variation admits no ranking of pixels, so we report noise instead.
+
+\textbf{Center bias.} An isotropic Gaussian centered on the image with $\sigma \in \{0.15, 0.25, 0.35\} \cdot \min(h, w)$.
+
+\textbf{Dataset prior.} The pixel-wise mean of all \emph{other} ground-truth maps, computed leave-one-out both globally and within UI category, resized to each target image. This baseline never observes the image it predicts; it encodes only where people tend to look in interfaces of that type.
+
+\textbf{Human ceiling.} From the per-participant fixation logs we compute split-half inter-observer consistency: participants who viewed a given image are randomly halved, a saliency map is built from each half using the same $\sigma$=40px kernel, and the two halves are compared. We average over 5 random splits per image (mean 9.7 participants per image) and report both raw CC and the Spearman--Brown corrected value. Because the logs record gaze in screen coordinates while images were letterboxed on the display, we validated the coordinate mapping by reconstructing full-participant maps and correlating them against the released UEyes heatmaps; the letterbox-corrected mapping achieves CC $=0.802$ versus $0.629$ for naive normalization, and is used throughout.
+
+\subsection{Evaluation Metrics}
+
+We report five standard saliency metrics plus one prior-controlled measure. \textbf{CC} (Correlation Coefficient) measures the linear correlation between predicted and ground truth saliency maps. \textbf{SIM} (Similarity) treats both maps as probability distributions and computes their overlap. \textbf{KL} (KL Divergence) quantifies the information loss when the ground truth distribution is approximated by the predicted one. \textbf{NSS} (Normalized Scanpath Saliency) and \textbf{AUC} (Judd variant) are location-based metrics computed against the binary fixation maps, and are sensitive to whether a model places mass on actually-fixated pixels rather than merely matching the overall distribution shape.
+
+Our primary measure is \textbf{CC$_\text{partial}$}, the partial correlation between the predicted map and the ground truth controlling for the leave-one-out dataset prior:
+\[
+\text{CC}_\text{partial} = \frac{r_{pg} - r_{pc}\, r_{gc}}{\sqrt{(1 - r_{pc}^2)(1 - r_{gc}^2)}},
+\]
+where $p$, $g$, and $c$ denote the prediction, ground truth, and prior maps. This isolates the image-specific component of a model's agreement with human gaze, discarding the component explainable by generic interface layout tendencies. Section~\ref{sec:overall} shows why this distinction is not cosmetic: the two metrics produce materially different model orderings.
+
+\subsection{Statistical Analysis}
+
+All comparisons are paired at the image level: each image contributes one score per condition, averaged over the three runs, so that image difficulty is controlled. For comparisons across more than two related conditions we use the Friedman test with Kendall's $W$ as the effect size, followed by pairwise Wilcoxon signed-rank tests with Holm correction and matched-pairs rank-biserial correlation as the effect size. Confidence intervals on means and mean differences are bootstrap percentile intervals with 10,000 resamples. Analyses use complete cases (n = 1,978--1,980 images depending on model).
+
+\subsection{Experimental Setup}
+\label{sec:setup}
+
+Each of the 1,980 images is evaluated with all 9 models, with 3 independent runs per model-image pair to account for VLM output variability. We conducted a pilot study with 10 runs on a subset of 40 images, which showed negligible difference in mean metrics between 3 and 10 runs. Based on this, we use 3 runs for the full experiment. Requests use temperature 0.1, a maximum of 8,192 output tokens, and a strict JSON schema enforced through the provider API; Google models are pinned to a single serving provider without fallback. Images exceeding the 5\,MB base64 request limit are downscaled to a long side of 2,048px and re-encoded as JPEG (quality 90). Failed requests are retried with exponential backoff. Each prediction is compared against ground truth saliency maps at all three durations (1s, 3s, 7s).
+
+Data collection ran in April 2026, except for the three models re-collected in August 2026 after the coordinate-scale defect described in Section~\ref{sec:scale}. Because model identifiers are pinned snapshots, re-collection should be behaviorally equivalent; we verified this by re-querying three unaffected models with the identical prompt in August and comparing per-image scores against their April predictions on 200 images. Claude Opus 4.6 and GPT-5.4 reproduced closely (mean CC difference $+0.002$ and $-0.013$; per-image $r = 0.90$ and $0.84$; Wilcoxon $p = 0.95$ and $0.21$). Qwen 3.5 Plus did not (mean CC $0.328 \rightarrow 0.213$, $p < 0.001$, per-image $r = 0.50$), accompanied by a rise in truncated responses; unlike the Google models, it was not pinned to a single serving provider. We therefore report the ablation in Section~\ref{sec:ablation} for the two models with verified temporal stability, and defer discussion of what such drift implies for reproducibility to Section~\ref{sec:limitations}.
+
+After re-collection, 13 UI-TARS image--run pairs failed repeatedly and are excluded (5,927 of 5,940); two images fail consistently for both Qwen models, which are therefore evaluated on 1,978 images.
+
+\section{Results}
+
+\subsection{Coordinate-Scale Non-Compliance}
+\label{sec:scale}
+
+Our prompt requests normalized coordinates in $[0,1]$, and our initial parser clamped out-of-range values into that interval---a conventional defensive choice. Inspection of the resulting predictions revealed a suspicious signature in three models: 39--56\% of all predicted points landed exactly on an image border, and unique-coordinate ratios fell to 0.61--0.72, compared to $\approx 1.00$ for the other six models.
+
+To determine whether this reflected model behavior or a parsing artifact, we re-queried the three models on a sample of images while logging the raw response text before any parsing. The raw responses show that these models frequently ignore the normalized-coordinate instruction and answer on a different scale: percentages, a 0--1000 grid, or absolute pixel coordinates. The behavior is intermittent rather than systematic---affecting roughly 25\% of Gemini 3.1 Pro responses, 70\% of Gemini 3.1 Flash Lite responses, and 44\% of UI-TARS responses---and in some responses the two axes use \emph{different} scales, for example a normalized $x$ paired with a pixel-valued $y$. Clamping collapsed every out-of-range value onto the border.
+
+We replaced clamping with per-response, per-axis scale inference: values already within $[0, 1.5]$ pass through unchanged, and larger values on an axis are divided by an inferred factor (10, 100, 1000, or the corresponding image dimension, disambiguated by magnitude and, where two candidates remain plausible, by the model's documented coordinate convention). We then re-collected the three affected models in full (3 runs $\times$ 1,980 images), this time persisting the raw response text for every call. Appendix~\ref{app:scale} audits the inference across all 17,807 retained responses and shows that the results do not depend on how ambiguous cases are resolved.
+
+Border-pinned points fall from 55.5\%, 43.2\%, and 39.3\% to 1.1\%, 1.6\%, and 3.0\% for Gemini 3.1 Flash Lite, Gemini 3.1 Pro, and UI-TARS respectively.
+
+\textbf{Separating the parser from the collection date.} Because re-collection happened four months after the original run, a naive before-and-after comparison confounds the parser change with any change in the models themselves. Retaining the raw text lets us break that confound: we re-parse the \emph{August} responses with the original clamping parser, which holds collection date fixed and isolates the parser, and compare that against the April numbers, which holds the parser fixed and isolates elapsed time. (The reverse cell is unavailable---raw text was not retained in April---but the two comparisons together decompose the total change.)
+
+Table~\ref{tab:scale} and Figure~\ref{fig:scale} report this decomposition, and the three models behave differently. For Gemini 3.1 Flash Lite and UI-TARS 1.5 the entire gain is attributable to parsing ($+0.245$ and $+0.087$), with elapsed-time effects of $-0.008$ and $-0.002$ that are indistinguishable from run-to-run variation. For Gemini 3.1 Pro, however, only $+0.081$ of the $+0.182$ total is the parser; the remaining $+0.101$ occurred between April and August with the parser held fixed. Since the clamping parser damages a response in proportion to how far out of range its coordinates are, this implies that Gemini 3.1 Pro's format compliance itself improved over the interval---an inference we cannot verify directly, as April raw text was not retained. We return to this in Section~\ref{sec:limitations} as a second instance of serving-stack drift behind a pinned model identifier.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_scale_artifact.pdf}
+\caption{Decomposing the change in CC at 7s. The middle bar re-parses the August responses with the original clamping parser: comparing it to the right bar isolates the parser, and to the left bar isolates elapsed time. Gemini 3.1 Flash Lite and UI-TARS 1.5 change only with the parser; Gemini 3.1 Pro also changed between collections.}
+\Description{Horizontal bar chart with three bars per model for three models. For Gemini 3.1 Flash Lite and UI-TARS the first two bars are nearly equal and the third is much longer. For Gemini 3.1 Pro the second bar is substantially longer than the first, and the third longer still.}
+\label{fig:scale}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Decomposing the change in CC at 7s into a parser effect and an elapsed-time effect. The middle column re-parses the August responses with the original clamping parser, holding collection date fixed. Only the three re-collected models appear; the other six were not re-queried.}
+\label{tab:scale}
+\begin{tabular}{lcccrr}
+\toprule
+& \multicolumn{3}{c}{\textbf{CC at 7s}} & \multicolumn{2}{c}{\textbf{Attributable to}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-6}
+\textbf{Model} & \shortstack{April\\clamping} & \shortstack{August\\clamping} & \shortstack{August\\scale-aware} & \textbf{parser} & \textbf{time} \\
+\midrule
+Gemini 3.1 Flash Lite & 0.105 & 0.097 & \textbf{0.342} & $+0.245$ & $-0.008$ \\
+Gemini 3.1 Pro & 0.144 & 0.245 & \textbf{0.326} & $+0.081$ & $+0.101$ \\
+UI-TARS 1.5 & 0.086 & 0.084 & \textbf{0.171} & $+0.087$ & $-0.002$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We report this in the Results rather than as an appendix erratum because of what it implies for the literature. The uncorrected numbers were not obviously wrong: they were internally consistent, stable across three runs, and told a plausible story about a model family being poor at spatial reasoning. Nothing in the aggregate metrics signaled a parsing failure. Any study that elicits coordinates from a VLM and does not inspect raw responses is exposed to the same failure mode.
+
+\subsection{Overall Performance and the Dataset Prior}
+\label{sec:overall}
+
+Table~\ref{tab:overall} presents alignment at 7-second viewing duration alongside the baselines and the human ceiling defined in Section~\ref{sec:baselines}. The headline observation is not the model ordering but the position of the dataset prior. A leave-one-out category mean map---which never sees the image it predicts---achieves CC $=0.403$, SIM $=0.512$, KL $=0.784$, NSS $=0.681$, and AUC $=0.694$.
+
+Whether any model beats it depends on the metric, and the pattern is itself informative (Table~\ref{tab:prior}). On the three distributional measures, the best model at most ties: GPT-5.4's CC advantage of $+0.006$ is not significant ($p = 0.22$), nor is its AUC advantage of $+0.001$ ($p = 0.44$), and on SIM it is nominally below the prior. On \emph{NSS}, however, GPT-5.4 exceeds the prior by $+0.056$ (95\% CI $[0.038, 0.074]$, $p < 10^{-5}$). NSS is the metric most directly sensitive to whether predicted mass lands on pixels that were actually fixated, rather than to the overall shape of the distribution. The best model therefore does locate specific fixated regions better than a content-blind map can, even though its distribution as a whole is no closer to the ground truth. Every other model falls significantly below the prior on every metric, and at 1s and 3s the prior exceeds every model on CC, including the strongest model at those durations (1s: prior $0.427$ vs.\ Claude Opus 4.6 $0.227$, $p < 10^{-225}$).
+
+The consequence for how these numbers should be read is unchanged: a reader cannot tell from a raw distributional score whether a model has learned anything image-specific, because a map built without seeing the image reaches the same value.
+
+By contrast, center-bias Gaussians are weak (best CC $=0.191$), confirming that the prior's strength comes from structured, category-specific layout regularities rather than simple centrality.
+
+One column deserves separate comment. On KL divergence, uniform noise (1.323) scores better than every model, including GPT-5.4 (1.345). This is not evidence that noise predicts gaze; it is a property of the metric. KL penalises assigning near-zero mass where the ground truth has some, and a flat map never does that, whereas a map built from a few dozen blurred points leaves most of the image empty. The same mechanism explains why the human ceiling (0.881) is nominally worse on KL than the prior (0.784): a half-participant map is sparse, while the prior is smooth by construction. KL therefore rewards hedging on this data and should not be read as a ranking of predictive quality here---a caution that applies to any sparse-prediction setting, and one more reason we do not rest conclusions on distributional metrics alone.
+
+\begin{table*}[h]
+\centering
+\caption{Alignment at 7s duration (mean $\pm$ std over images). Models ordered by CC$_\text{partial}$, our primary metric. Baselines and the human ceiling are computed under the identical pipeline. Best model result per column in \textbf{bold}. NSS and AUC are omitted for the human ceiling because both require a binary fixation map as the target, and the split-half procedure compares two continuous maps; CC$_\text{partial}$ is omitted for the baselines because partialling a map out of itself is undefined.}
+\label{tab:overall}
+\begin{tabular}{lcccccc}
+\toprule
+& \textbf{CC $\uparrow$} & \textbf{CC$_\text{partial}$ $\uparrow$} & \textbf{SIM $\uparrow$} & \textbf{KL $\downarrow$} & \textbf{NSS $\uparrow$} & \textbf{AUC $\uparrow$} \\
+\midrule
+\multicolumn{7}{l}{\textit{Reference points}} \\
+Human split-half ceiling & 0.681 $\pm$ 0.160 & 0.627 $\pm$ 0.182 & 0.632 $\pm$ 0.110 & 0.881 $\pm$ 0.674 & --- & --- \\
+Dataset prior (LOO, category) & 0.403 $\pm$ 0.162 & --- & 0.512 $\pm$ 0.090 & 0.784 $\pm$ 0.273 & 0.681 $\pm$ 0.265 & 0.694 $\pm$ 0.069 \\
+Center Gaussian (best $\sigma$) & 0.191 $\pm$ 0.223 & --- & 0.448 $\pm$ 0.095 & 1.082 $\pm$ 0.425 & 0.324 $\pm$ 0.383 & 0.594 $\pm$ 0.104 \\
+Noise & $-$0.000 $\pm$ 0.001 & --- & 0.398 $\pm$ 0.075 & 1.323 $\pm$ 0.298 & 0.000 $\pm$ 0.010 & 0.500 $\pm$ 0.003 \\
+\midrule
+\multicolumn{7}{l}{\textit{VLMs}} \\
+GPT-5.4 & \textbf{0.408} $\pm$ 0.169 & \textbf{0.342} $\pm$ 0.183 & \textbf{0.503} $\pm$ 0.085 & \textbf{1.345} $\pm$ 0.793 & \textbf{0.737} $\pm$ 0.403 & \textbf{0.694} $\pm$ 0.088 \\
+Gemini 3.1 Flash Lite & 0.342 $\pm$ 0.184 & 0.306 $\pm$ 0.187 & 0.451 $\pm$ 0.098 & 1.869 $\pm$ 1.110 & 0.631 $\pm$ 0.413 & 0.667 $\pm$ 0.101 \\
+Gemini 3.1 Pro & 0.326 $\pm$ 0.187 & 0.304 $\pm$ 0.188 & 0.434 $\pm$ 0.118 & 2.270 $\pm$ 1.653 & 0.605 $\pm$ 0.409 & 0.642 $\pm$ 0.130 \\
+Qwen 3.5 Plus & 0.337 $\pm$ 0.167 & 0.278 $\pm$ 0.182 & 0.466 $\pm$ 0.085 & 1.612 $\pm$ 0.869 & 0.614 $\pm$ 0.371 & 0.665 $\pm$ 0.088 \\
+Qwen 3.5 Flash & 0.295 $\pm$ 0.171 & 0.251 $\pm$ 0.182 & 0.424 $\pm$ 0.102 & 2.214 $\pm$ 1.372 & 0.541 $\pm$ 0.368 & 0.634 $\pm$ 0.109 \\
+Claude Opus 4.6 & 0.344 $\pm$ 0.200 & 0.250 $\pm$ 0.209 & 0.468 $\pm$ 0.102 & 1.670 $\pm$ 0.957 & 0.616 $\pm$ 0.428 & 0.673 $\pm$ 0.097 \\
+Claude Sonnet 4.6 & 0.279 $\pm$ 0.195 & 0.219 $\pm$ 0.192 & 0.436 $\pm$ 0.110 & 1.924 $\pm$ 1.247 & 0.507 $\pm$ 0.404 & 0.641 $\pm$ 0.103 \\
+GPT-5.4-mini & 0.289 $\pm$ 0.171 & 0.217 $\pm$ 0.185 & 0.453 $\pm$ 0.084 & 1.600 $\pm$ 0.918 & 0.527 $\pm$ 0.380 & 0.641 $\pm$ 0.094 \\
+UI-TARS 1.5 & 0.171 $\pm$ 0.177 & 0.100 $\pm$ 0.177 & 0.241 $\pm$ 0.128 & 5.575 $\pm$ 2.161 & 0.302 $\pm$ 0.334 & 0.425 $\pm$ 0.183 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[h]
+\centering
+\caption{Best model against the dataset prior at 7s, by metric. Paired Wilcoxon signed-rank over images, Holm-corrected across all comparisons in this family; 95\% CIs are bootstrap intervals on the mean difference. For SIM the interval excludes zero while the corrected $p$ does not reach $.05$: the two disagree because they are different procedures---a rank-based test carrying a four-comparison Holm correction against an uncorrected interval on the mean---and we take the corrected test as decisive.}
+\label{tab:prior}
+\begin{tabular}{lccrl}
+\toprule
+\textbf{Metric} & \textbf{GPT-5.4} & \textbf{Prior} & \textbf{Difference} & \textbf{Verdict} \\
+\midrule
+CC $\uparrow$ & 0.408 & 0.403 & $+0.006$ \small{[$-$0.005, 0.016]} & n.s. ($p = 0.22$) \\
+AUC $\uparrow$ & 0.694 & 0.694 & $+0.001$ \small{[$-$0.004, 0.005]} & n.s. ($p = 0.44$) \\
+SIM $\uparrow$ & 0.503 & 0.512 & $-0.009$ \small{[$-$0.015, $-$0.004]} & n.s. ($p = 0.07$) \\
+NSS $\uparrow$ & 0.737 & 0.681 & $+0.056$ \small{[0.038, 0.074]} & \textbf{model $>$ prior} ($p < 10^{-5}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Once the prior is controlled, the ordering changes in ways that matter. Claude Opus 4.6 ranks second on raw CC ($0.344$) but sixth on CC$_\text{partial}$ ($0.250$): a substantial share of its apparent agreement is prior-shaped rather than image-specific. Gemini 3.1 Flash Lite moves in the opposite direction, from third to second. The omnibus difference among models is significant at every duration (Friedman $\chi^2 = 1244$--$3410$, $p < 10^{-260}$, Kendall's $W = 0.08$--$0.22$), with 33--36 of 36 pairwise comparisons significant after Holm correction. The gap between the two Gemini variants is not significant ($p = 1.00$), whereas GPT-5.4's lead over the field, and Gemini 3.1 Flash Lite's over Claude Opus 4.6 ($\Delta = 0.056$, 95\% CI $[0.048, 0.065]$, $p < 10^{-32}$), are.
+
+The same split-half procedure supplies a ceiling for the primary metric: correlating the two half-maps after removing what both share with the prior gives a human beyond-prior agreement of $0.627$ at 7s, against $0.681$ before prior control. That the ceiling falls at all is itself informative---it means part of what one group of viewers shares with another is generic interface convention rather than anything specific to the image---but it falls only slightly, so the great majority of human agreement is image-specific. The contrast with the models is the point: removing the prior costs the human ceiling $0.054$ but costs GPT-5.4 $0.066$ and Claude Opus 4.6 $0.094$, i.e. a larger share of model agreement than of human agreement was prior-shaped.
+
+GPT-5.4 reaches $0.342$, or 55\% of the beyond-prior ceiling at 7s, against 60\% of the raw ceiling. Either way the remaining gap is substantial and is not explained by human inconsistency alone.
+
+\subsection{Effect of Viewing Duration}
+
+Table~\ref{tab:duration} and Figure~\ref{fig:duration} compare alignment across the three viewing durations under both metrics. Every general-purpose model improves monotonically as duration increases, and the improvement survives control for the prior: GPT-5.4's CC$_\text{partial}$ rises from $0.141$ to $0.255$ to $0.342$, with all three pairwise increases significant (Friedman $W = 0.616$; all Holm-corrected $p < 0.001$). Gemini 3.1 Flash Lite shows the same pattern ($W = 0.565$).
+
+This control matters because the ground-truth maps themselves become more diffuse over time---normalized entropy rises from $0.863$ (1s) to $0.894$ (3s) to $0.926$ (7s)---so any broadly distributed prediction would gain correlation mechanically. The dataset prior lets us test this confound directly: it is maximally broad, yet its own raw CC does \emph{not} rise with duration ($0.427 \rightarrow 0.432 \rightarrow 0.403$), so dispersion of the ground truth does not by itself inflate correlation---and the models' beyond-prior contribution rises regardless. The duration effect is therefore a property of the models' predictions, not of the ground truth's dispersion.
+
+UI-TARS 1.5 is the exception: its CC$_\text{partial}$ is essentially flat across durations ($0.040 \rightarrow 0.088 \rightarrow 0.100$; $W = 0.020$), indicating it does not track any stage of human viewing.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_duration_cc.pdf}
+\caption{Alignment across viewing durations. Left: raw correlation, with the content-blind dataset prior (dashed) and the human split-half ceiling (dotted) for reference; the prior does not rise with duration while the models do. Right: correlation after controlling for the prior, isolating each model's image-specific contribution. Grey lines are the remaining six models.}
+\Description{Two line charts sharing an x-axis of 1s, 3s, 7s. In the left panel all model lines rise while the dataset prior line stays flat near 0.4 and the human ceiling line rises from 0.485 to 0.681. In the right panel the partial-correlation lines rise from near 0.1 to between 0.1 and 0.35, with UI-TARS nearly flat at the bottom.}
+\label{fig:duration}
+\end{figure*}
+
+\begin{table*}[h]
+\centering
+\caption{Alignment across viewing durations (mean $\pm$ std). CC$_\text{partial}$ controls for the leave-one-out dataset prior. Best per column in \textbf{bold}.}
+\label{tab:duration}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{\textbf{CC}} & \multicolumn{3}{c}{\textbf{CC$_\text{partial}$}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7}
+\textbf{Model} & \textbf{1s} & \textbf{3s} & \textbf{7s} & \textbf{1s} & \textbf{3s} & \textbf{7s} \\
+\midrule
+GPT-5.4 & 0.217 $\pm$ 0.143 & \textbf{0.326} $\pm$ 0.163 & \textbf{0.408} $\pm$ 0.169 & \textbf{0.141} $\pm$ 0.148 & \textbf{0.255} $\pm$ 0.180 & \textbf{0.342} $\pm$ 0.183 \\
+Gemini 3.1 Flash Lite & 0.160 $\pm$ 0.147 & 0.252 $\pm$ 0.176 & 0.342 $\pm$ 0.184 & 0.118 $\pm$ 0.145 & 0.216 $\pm$ 0.181 & 0.306 $\pm$ 0.187 \\
+Gemini 3.1 Pro & 0.143 $\pm$ 0.147 & 0.232 $\pm$ 0.177 & 0.326 $\pm$ 0.187 & 0.112 $\pm$ 0.140 & 0.206 $\pm$ 0.177 & 0.304 $\pm$ 0.188 \\
+Qwen 3.5 Plus & 0.161 $\pm$ 0.131 & 0.245 $\pm$ 0.162 & 0.337 $\pm$ 0.167 & 0.102 $\pm$ 0.135 & 0.189 $\pm$ 0.176 & 0.278 $\pm$ 0.182 \\
+Qwen 3.5 Flash & 0.135 $\pm$ 0.137 & 0.210 $\pm$ 0.162 & 0.295 $\pm$ 0.171 & 0.091 $\pm$ 0.138 & 0.170 $\pm$ 0.171 & 0.251 $\pm$ 0.182 \\
+Claude Opus 4.6 & \textbf{0.227} $\pm$ 0.157 & 0.303 $\pm$ 0.181 & 0.344 $\pm$ 0.200 & 0.117 $\pm$ 0.157 & 0.198 $\pm$ 0.193 & 0.250 $\pm$ 0.209 \\
+Claude Sonnet 4.6 & 0.142 $\pm$ 0.149 & 0.213 $\pm$ 0.178 & 0.279 $\pm$ 0.195 & 0.084 $\pm$ 0.141 & 0.156 $\pm$ 0.179 & 0.219 $\pm$ 0.192 \\
+GPT-5.4-mini & 0.154 $\pm$ 0.133 & 0.220 $\pm$ 0.161 & 0.289 $\pm$ 0.171 & 0.088 $\pm$ 0.132 & 0.155 $\pm$ 0.173 & 0.217 $\pm$ 0.185 \\
+UI-TARS 1.5 & 0.122 $\pm$ 0.161 & 0.170 $\pm$ 0.181 & 0.171 $\pm$ 0.177 & 0.040 $\pm$ 0.154 & 0.088 $\pm$ 0.178 & 0.100 $\pm$ 0.177 \\
+\midrule
+\textit{Dataset prior (LOO, cat.)} & \textit{0.427} & \textit{0.432} & \textit{0.403} & --- & --- & --- \\
+\textit{Human split-half ceiling} & \textit{0.485} & \textit{0.637} & \textit{0.681} & \textit{0.386} & \textit{0.562} & \textit{0.627} \\
+\textit{\quad Spearman--Brown corrected} & \textit{0.616} & \textit{0.759} & \textit{0.796} & --- & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+A second observation concerns the human ceiling. Inter-observer consistency is itself low at 1s ($0.485$) and rises with duration ($0.637$, $0.681$): humans disagree substantially about where to look first, and converge as viewing proceeds. Early-viewing prediction is thus intrinsically harder, but this does not account for the models' deficit---the ratio of GPT-5.4's CC to the ceiling still falls from $0.60$ at 7s to $0.45$ at 1s.
+
+\subsection{Performance by UI Type}
+
+Table~\ref{tab:category} and Figure~\ref{fig:category} show alignment by UI category at 7s. Desktop interfaces yield the strongest alignment for every one of the nine models, with GPT-5.4 reaching CC $=0.506$ (CC$_\text{partial}$ $=0.458$). On raw CC, web UIs rank weakest or second-weakest for eight of nine models (the exception is GPT-5.4-mini), and on CC$_\text{partial}$ for all nine; the outright minimum splits between web and mobile depending on the model. Mobile and poster otherwise fall in between, and their relative ordering varies by model.
+
+The desktop advantage is consistent enough to warrant a structural explanation rather than a per-model one. Desktop layouts in UEyes typically present a clear visual hierarchy with distinct navigation bars, content areas, and sidebars at comparatively low element density, whereas web pages in the dataset are often long, dense, and multi-column. Notably the advantage persists under prior control, so it is not merely that desktop layouts are more stereotyped and thus easier for a generic prior.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_category_cc.pdf}
+\caption{CC at 7s by UI category, with 95\% confidence intervals. Model order is held constant across panels. Desktop yields the strongest alignment for every model.}
+\Description{Four horizontal bar charts, one per UI category, sharing a common model ordering on the y-axis. Bars are longest in the desktop panel for every model and shortest in the web and mobile panels.}
+\label{fig:category}
+\end{figure*}
+
+\begin{table*}[h]
+\centering
+\caption{CC and CC$_\text{partial}$ by UI category at 7s duration. CC reported as mean $\pm$ std; CC$_\text{partial}$ as mean. Best per category in \textbf{bold}.}
+\label{tab:category}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{CC}} & \multicolumn{4}{c}{\textbf{CC$_\text{partial}$}} \\
+\cmidrule(lr){2-5} \cmidrule(lr){6-9}
+\textbf{Model} & \textbf{Desktop} & \textbf{Mobile} & \textbf{Poster} & \textbf{Web} & \textbf{Desktop} & \textbf{Mobile} & \textbf{Poster} & \textbf{Web} \\
+\midrule
+GPT-5.4 & \textbf{0.506} $\pm$ 0.156 & \textbf{0.369} $\pm$ 0.165 & \textbf{0.388} $\pm$ 0.169 & \textbf{0.371} $\pm$ 0.145 & \textbf{0.458} & \textbf{0.294} & \textbf{0.330} & \textbf{0.287} \\
+Gemini 3.1 Flash Lite & 0.415 $\pm$ 0.184 & 0.350 $\pm$ 0.163 & 0.338 $\pm$ 0.195 & 0.265 $\pm$ 0.160 & 0.389 & 0.298 & 0.305 & 0.232 \\
+Gemini 3.1 Pro & 0.401 $\pm$ 0.196 & 0.313 $\pm$ 0.165 & 0.317 $\pm$ 0.189 & 0.272 $\pm$ 0.173 & 0.392 & 0.289 & 0.291 & 0.243 \\
+Qwen 3.5 Plus & 0.402 $\pm$ 0.162 & 0.325 $\pm$ 0.158 & 0.323 $\pm$ 0.182 & 0.298 $\pm$ 0.146 & 0.353 & 0.251 & 0.273 & 0.237 \\
+Qwen 3.5 Flash & 0.359 $\pm$ 0.185 & 0.312 $\pm$ 0.163 & 0.246 $\pm$ 0.168 & 0.263 $\pm$ 0.145 & 0.327 & 0.251 & 0.208 & 0.216 \\
+Claude Opus 4.6 & 0.404 $\pm$ 0.193 & 0.275 $\pm$ 0.210 & 0.371 $\pm$ 0.183 & 0.325 $\pm$ 0.191 & 0.316 & 0.189 & 0.284 & 0.210 \\
+Claude Sonnet 4.6 & 0.393 $\pm$ 0.180 & 0.187 $\pm$ 0.203 & 0.270 $\pm$ 0.167 & 0.265 $\pm$ 0.167 & 0.333 & 0.142 & 0.214 & 0.188 \\
+GPT-5.4-mini & 0.399 $\pm$ 0.168 & 0.230 $\pm$ 0.148 & 0.255 $\pm$ 0.177 & 0.272 $\pm$ 0.134 & 0.341 & 0.153 & 0.191 & 0.184 \\
+UI-TARS 1.5 & 0.195 $\pm$ 0.177 & 0.134 $\pm$ 0.185 & 0.187 $\pm$ 0.170 & 0.169 $\pm$ 0.167 & 0.149 & 0.066 & 0.096 & 0.090 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Prompt Ablation}
+\label{sec:ablation}
+
+If VLMs align better with late than early viewing, an obvious question is whether this is a property of the models or of our prompt. We tested three prompt variants on a category-balanced 200-image subset: the original prompt (\textit{base}); one relaxing the 30--50 point constraint to ``as many as needed, 5 to 80'' (\textit{free\_n}); and one adding an explicit temporal cue, instructing the model to predict only fixations within the first second of viewing (\textit{first1s}). Results are reported for GPT-5.4 and Claude Opus 4.6, the two models with verified temporal stability (Table~\ref{tab:ablation}).
+
+\begin{table}[h]
+\centering
+\caption{Prompt ablation, mean CC on 200 images (GPT-5.4 and Claude Opus 4.6 averaged).}
+\label{tab:ablation}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Prompt} & \textbf{1s} & \textbf{3s} & \textbf{7s} & \textbf{7s/1s} \\
+\midrule
+base & 0.218 & 0.308 & 0.373 & 1.72 \\
+first1s (temporal cue) & 0.244 & 0.341 & 0.396 & 1.62 \\
+free\_n (count relaxed) & 0.217 & 0.306 & 0.358 & 1.65 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two results follow. First, the temporal cue improves alignment at \emph{every} duration by a near-constant margin rather than selectively improving 1s alignment. Instructing a model to predict initial fixations makes its output slightly better overall, but does not move it toward the early-viewing regime. Second, and consequently, the duration gap is essentially invariant across prompts (7s/1s ratio 1.62--1.72). The finding that VLMs approximate exploratory rather than initial attention is therefore not an artifact of prompt design. Relaxing the point-count constraint reduces the number of predicted points (from 42.2 to 25.4 on average) and slightly degrades alignment, indicating that the requested point density is not a binding constraint on performance.
+
+\subsection{Alignment Tracks Human Consensus}
+\label{sec:consensus}
+
+The analyses so far characterize models. The split-half data also lets us ask a question about attention itself: are the interfaces on which models succeed the same interfaces on which \emph{humans} agree with one another?
+
+They are. Correlating per-image inter-observer consistency against per-image model alignment at 7s (Table~\ref{tab:consensus}) yields $r = 0.53$ for GPT-5.4, and the relationship holds under prior control ($r = 0.47$). Models are accurate precisely where human viewers converge, and inaccurate where viewers diverge.
+
+The control is what makes this informative. The dataset prior---which achieves a raw correlation comparable to the best model---shows \emph{no} relationship with human consensus whatsoever ($r = -0.02$). Prior-shaped agreement is therefore indifferent to whether an image elicits consistent human viewing, while VLM agreement is strongly coupled to it. The two sources of correlation are structurally different, which is independent evidence that the beyond-prior component of Section~\ref{sec:overall} reflects something about attention rather than a residual of layout convention. UI-TARS 1.5 shows the weakest coupling ($r = 0.28$), consistent with its other results.
+
+One confound must be addressed before this can be read as a claim about attention. Images on which observers disagree also have noisier ground-truth maps, and a noisier target attenuates \emph{any} predictor's score; part of the correlation could therefore reflect ground-truth reliability rather than anything about the models. Our split-half estimate is precisely a per-image reliability estimate, so we can correct for it. Writing $\rho_i$ for the Spearman--Brown corrected split-half reliability of image $i$ and $\text{CC}_i$ for a model's score on it, we disattenuate as
+\[
+\widetilde{\text{CC}}_i = \frac{\text{CC}_i}{\sqrt{\rho_i}},
+\]
+and recompute the correlation against $\rho_i$'s uncorrected counterpart. We correct only for ground-truth reliability, not for the model's own; because a model's run-to-run reliability is a single constant across images (0.93 for GPT-5.4, estimated as split-half over the three runs), dividing by it rescales every image identically and leaves the correlation unchanged. The two-sided correction therefore gives the same value to three decimal places, and the figures below are not sensitive to that choice.
+
+The correlations shrink but persist---GPT-5.4 from $0.53$ to $0.38$, Claude Opus 4.6 from $0.50$ to $0.40$, Gemini 3.1 Flash Lite from $0.43$ to $0.31$---so roughly a quarter to a third of the raw association is reliability-driven and the remainder is not. The prior moves the other way, from $-0.02$ to $-0.26$: once unreliable images are accounted for, the content-blind baseline is actively \emph{worse} on the images where humans agree most, which is what one would expect if strong consensus arises from specific content that a generic prior cannot represent. Per-image reliability is itself estimated from five splits of about ten participants, so these corrected values are noisy and should be read as a conservative floor rather than a point estimate.
+
+\begin{table}[h]
+\centering
+\caption{Per-image correlation between human inter-observer consistency and model alignment at 7s ($n = 1{,}960$ images with sufficient participant coverage; all model correlations $p < 0.001$).}
+\label{tab:consensus}
+\begin{tabular}{lcc}
+\toprule
+& \textbf{$r$ with CC} & \textbf{$r$ with CC$_\text{partial}$} \\
+\midrule
+GPT-5.4 & 0.53 & 0.47 \\
+Claude Opus 4.6 & 0.50 & 0.43 \\
+Gemini 3.1 Flash Lite & 0.43 & 0.40 \\
+UI-TARS 1.5 & 0.28 & 0.25 \\
+\midrule
+\textit{Dataset prior (LOO, cat.)} & \textit{$-$0.02} & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Human consensus itself varies systematically with interface type, but it does not simply mirror model performance. At 7s, inter-observer consistency is highest on desktop UIs (0.746), followed by web (0.680), poster (0.661), and mobile (0.637). Desktop agrees with the model ordering in Table~\ref{tab:category}: it is both the most consensual category for humans and the strongest for all nine models. Web does not agree. Humans converge on web interfaces more than on poster or mobile, yet on the primary metric web ranks weakest or second-weakest for every model. Model difficulty is therefore not reducible to human unpredictability---there is at least one category where a stable human consensus exists and the models still fail to recover it.
+
+Two observations about human UI viewing follow from our reference measurements, independent of any model. First, viewers agree poorly about where to look first (inter-observer CC $=0.485$ at 1s) and converge substantially with time ($0.637$ at 3s, $0.681$ at 7s): early interface gaze is markedly more idiosyncratic than the aggregated heatmaps used throughout this literature suggest. Second, gaze on interfaces is strongly determined by interface convention: a category-level mean map predicts an unseen image's ground truth at CC $=0.403$, whereas a fitted center Gaussian reaches only $0.191$. What makes UI gaze predictable is not generic centrality but the structured layout regularities of each interface type---a property that makes UI saliency evaluation particularly vulnerable to prior-inflated metrics, and one that any future benchmark in this space will have to account for.
+
+\subsection{Qualitative Examples}
+
+Figure~\ref{fig:qualitative} presents representative best and worst prediction cases from GPT-5.4 at 7s duration, selected among images whose ground-truth entropy is above the dataset median so that the comparison is not dominated by trivially sparse stimuli. In the best case (desktop UI, CC $=0.725$), the VLM-generated saliency map closely matches human gaze, with attention concentrated on headings, primary actions, and navigation. This interface features a clear visual hierarchy with well-separated functional regions. In the worst case (mobile UI, CC $=-0.018$), predictions diverge entirely from human viewing behavior. The mobile interface presents a dense, vertically scrolling layout with many interactive elements competing for attention in a narrow viewport. The VLM distributes predicted gaze broadly across semantically meaningful elements, while human fixations concentrate on a few specific components. This contrast illustrates the central limitation: VLMs reason about what is semantically important, whereas human gaze is additionally driven by low-level visual salience, layout density, and interaction affordances that the models do not explicitly represent.
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_qualitative_best.png}
+\vspace{0.5cm}
+\includegraphics[width=\textwidth]{figures/fig_qualitative_worst.png}
+\caption{Best (top, desktop UI, CC $=0.725$) and worst (bottom, mobile UI, CC $=-0.018$) saliency prediction cases for GPT-5.4 at 7s duration, selected among images with above-median ground-truth entropy. Each row shows the original UI (left), VLM-predicted saliency map (center), and ground truth from UEyes (right).}
+\Description{Two rows of comparison images. Top row shows a desktop UI where the VLM prediction closely matches the ground truth heatmap. Bottom row shows a mobile UI where the VLM prediction diverges significantly from the ground truth.}
+\label{fig:qualitative}
+\end{figure*}
+
+\section{Discussion}
+
+\subsection{What VLMs Actually Contribute}
+
+The most consequential result of this study is that raw correlation, the metric used to report VLM saliency performance, is close to uninformative on UI data. A map that never sees the image---built only from where people tend to look in interfaces of a given category---matches the best of nine state-of-the-art VLMs at 7s and beats all of them at 1s and 3s. A reader given only Table~\ref{tab:overall}'s CC column would conclude that GPT-5.4 has learned a great deal about UI attention; a reader given the prior row would conclude it has learned almost nothing beyond layout convention. Neither reading is right, which is why we report the partial correlation.
+
+Under that measure the picture is coherent: models do contribute genuine image-specific information ($0.342$ for GPT-5.4 at 7s, far above zero and reliably ordered across models), that contribution is much smaller than the raw numbers suggest, and it grows with viewing duration. We recommend that subsequent work in this area report a prior baseline as standard practice; without it, a substantial fraction of any reported correlation is unattributable.
+
+The metric-dependence found in Section~\ref{sec:overall} refines this. The one measure on which the best model does significantly exceed the prior is NSS, which asks whether predicted mass falls on pixels that were actually fixated rather than whether the predicted distribution resembles the ground truth as a whole. Read together, the two results say something more specific than "VLMs are moderately accurate": a strong VLM identifies \emph{where} people looked better than layout convention can, while the overall shape of its predicted attention is no better than convention. That is the profile one would expect of a system that finds the right focal elements but does not model how attention is apportioned among them---and it is the reason our practical recommendation in Section~\ref{sec:practice} is about locating elements rather than about reproducing a heatmap.
+
+\subsection{Duration and the Limits of Prompting}
+
+The consistent improvement from 1s to 7s under prior control indicates that VLMs predict attention patterns resembling exploratory viewing rather than initial fixations. This is intuitive: a VLM analyzes the whole image and identifies semantically important elements, which corresponds to where users look after they have had time to explore, not to where the eyes land first. Initial fixations are driven substantially by low-level salience and by systematic orienting biases operating before scene semantics are available---processes that a semantic reasoner has no representation of.
+
+The ablation sharpens this from an observation into a limitation. If the gap were merely a matter of framing, telling the model to predict the first second should have shifted its predictions toward the 1s ground truth specifically. It did not; it produced a uniform improvement across all durations. Whatever the models compute appears to be a single semantic-importance map, which can be made slightly better or worse, but which cannot be re-pointed at a different stage of the viewing process by instruction. Closing this gap likely requires representations of early visual processing that these models do not have, rather than better prompts.
+
+\subsection{What VLMs Capture: The Consensual Component of Attention}
+\label{sec:consensual}
+
+Section~\ref{sec:consensus} shows that model accuracy tracks inter-observer agreement while the dataset prior does not. This gives a more specific characterization of VLM behavior than "moderately accurate." Human gaze on any given interface decomposes loosely into a shared component---elements that most viewers look at---and an idiosyncratic one that varies between individuals. VLMs appear to model the former and to be blind to the latter, which is what one would expect of a system that reasons about semantic importance: semantic importance is a property of the interface, not of the viewer.
+
+This has a practical consequence that softens the pessimistic reading of Section~\ref{sec:overall}. A VLM prediction is not a noisy estimate of an average user's gaze; it is an estimate of the part of gaze that generalizes across users. For design purposes that is arguably the more useful quantity, since a designer typically wants to know what most viewers will notice rather than what any particular viewer will. It also predicts where VLM predictions should be distrusted: on interfaces that elicit divergent viewing---dense mobile layouts in our data---model output describes a consensus that does not exist.
+
+\subsection{Variation Across UI Types}
+
+Desktop interfaces yield the strongest alignment for every model, and web interfaces among the weakest. Because the pattern is uniform across models and survives prior control, we read it as a property of the stimuli rather than of any particular model's training. Human inter-observer consistency agrees on the easy end and disagrees on the hard end. Desktop is both the most consensual category for humans (0.746) and the strongest for every model, so part of category difficulty is a property of the stimuli rather than of the models. But web is the second most consensual category for humans (0.680) while ranking weakest or second-weakest for every model on the primary metric---the largest mismatch in our data, and a useful boundary case for the account in Section~\ref{sec:consensual}. Models capture the consensual component of attention in general, yet on web interfaces a clear human consensus exists that they do not recover. We suspect the reason is what that consensus consists of: web pages concentrate agreement on a small number of conventional entry points (a masthead, a primary heading, a search field) whose pull comes from position and repeated exposure rather than from semantic prominence within the page, which is the signal a VLM is equipped to find. Desktop layouts in this dataset pair a clear visual hierarchy with relatively low element density, giving both humans and models a small number of unambiguous focal regions. Web pages are denser and more heterogeneous, distributing human attention in ways that depend on fine-grained visual competition. Poster designs occupy a middle position: attention on them is split between semantically central content and decorative or typographic elements, so the semantic signal a VLM reads carries partway---consistent with posters landing between desktop and web for most models.
+
+\subsection{Interaction Capability Does Not Imply Attention Modeling}
+\label{sec:uitars}
+
+UI-TARS 1.5 is designed for autonomous UI operation---locating and acting on actionable elements given natural language instructions. It ranks last on every metric here, and the location-based metrics are the most telling: its AUC of $0.425$ at 7s is \emph{below} the $0.5$ chance level, meaning its predicted saliency is mildly anti-correlated with where people actually fixate. Its beyond-prior contribution is $0.100$, roughly a third of GPT-5.4's, and it is the only model whose alignment does not improve with viewing duration.
+
+We report this as a dissociation rather than a causal claim. Our design cannot attribute the deficit specifically to interaction-oriented training, since UI-TARS also differs from the other models in scale (7B) and in general capability. What the result does establish is that competence at operating interfaces provides no guarantee of modeling how humans look at them---the two abilities can come apart sharply, and practitioners should not treat a UI agent's attention as a proxy for a user's. We note that UI-TARS was also among the models affected by coordinate-scale non-compliance, and that its ranking is unchanged after correction.
+
+\subsection{Zero-shot VLMs vs.\ Trained Saliency Models}
+
+Jiang et al.~\cite{jiang2023ueyes} report metrics on UEyes for UMSI in both a pretrained and a retrained configuration, enabling a comparison closer than is usually possible. Their pretrained UMSI---trained on graphic design data but never on UI eye-tracking---achieves CC $=0.431$, essentially matching our best zero-shot VLM (GPT-5.4, CC $=0.408$). After retraining on UEyes, UMSI reaches CC $=0.699$ and UMSI++ $0.833$, the latter exceeding our human split-half ceiling of $0.681$---though not its Spearman--Brown corrected value of $0.796$ by nearly as wide a margin, and the corrected figure is the fairer comparison, since it estimates the agreement expected between two groups the size of the full participant pool rather than between two halves of about five viewers each.\footnote{Values are from their Table~1, which reports the overall evaluation across UI types rather than any single category. Their evaluation protocol and test split differ from ours, so these values are indicative rather than strictly comparable; we do not compare NSS across the two studies because fixation-map density conventions differ.}
+
+The implication is twofold. Zero-shot VLMs are competitive with an untrained-on-domain CNN but well short of a domain-trained one, so domain-specific supervision remains far more valuable than model scale or general capability for this task. At the same time, a trained model exceeding the inter-observer ceiling indicates that the ceiling measures agreement between small participant subsets, not an upper bound on predictable structure, and should be read as a calibration point rather than a target.
+
+\subsection{Implications for Practice}
+\label{sec:practice}
+
+Given that no evaluated model reliably exceeds a content-blind prior in raw correlation, we are cautious about design recommendations. VLM saliency prediction is not currently a substitute for eye-tracking, and a designer who accepted a VLM heatmap at face value would in many cases be looking at a rendering of generic layout convention. The defensible use is comparative rather than absolute: because beyond-prior contribution is reliably positive and reliably ordered across models, a strong VLM can flag which elements of a specific layout draw semantic attention relative to a baseline expectation. Any deployment should establish the prior for its own UI domain first, and interpret predictions as deviations from it.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+\textbf{Training data contamination.} UEyes has been publicly available since 2023, and all evaluated models carry 2026 snapshots. We cannot rule out that the screenshots appeared in training corpora. Contamination of the ground truth itself is less likely---the heatmaps and fixation logs are distributed as a separate research archive and are not naturally paired with the images in web text---and the observed pattern of results argues against strong memorization, since memorized ground truth would produce high alignment at all durations rather than the graded temporal profile we observe. Nonetheless a controlled evaluation on newly collected, never-published UI screenshots would settle the question.
+
+\textbf{Aggregated ground truth.} The UEyes maps aggregate gaze across participants, capturing population-level tendencies while obscuring individual variation---a limitation that matters for UI design, where target demographics differ. Our split-half analysis quantifies how much variation this hides (inter-observer CC of only $0.485$ at 1s). Persona-based prompting, in which a VLM is asked to simulate a specific user population, is a natural next step that our per-participant logs would support.
+
+\textbf{Ablation scope.} The prompt ablation covers two models, 200 images, and one run per condition. It is sufficient to establish that the duration gap is prompt-invariant, but not to characterize prompt sensitivity in general. Few-shot prompting with example gaze maps remains untested.
+
+\textbf{Serving-stack drift behind pinned identifiers.} We observed two instances of a model's behavior changing between April and August 2026 under an unchanged model identifier. Qwen 3.5 Plus declined (mean CC $0.328 \rightarrow 0.213$ on 200 images, $p < 0.001$), a shift 18 times the run-to-run noise floor for that model, alongside a rise in truncated responses. Gemini 3.1 Pro moved in the opposite direction: holding the parser fixed, its score rose by $0.101$ (Section~\ref{sec:scale}), which is consistent with improved adherence to the requested coordinate format. Notably, provider pinning did not prevent this: Qwen 3.5 Plus was not pinned, but Gemini 3.1 Pro was routed to a single serving provider without fallback throughout (Section~\ref{sec:setup}) and changed anyway. Whatever varied for it lay behind the provider's own serving stack rather than in request routing. Studies that treat a pinned snapshot identifier as guaranteeing reproducibility may therefore be mistaken; we recommend provider pinning where available, retaining raw responses, and explicit temporal replication otherwise. All result tables report both Qwen models from the April collection. The stability check covered Qwen 3.5 Plus only; Qwen 3.5 Flash was not re-queried, and as the same provider family it inherits the same caveat. Their positions in the rankings should be read accordingly; none of our findings depend on either model.
+
+\textbf{Residual measurement risk.} We audited raw responses for the three models whose predictions showed anomalous geometry. Subtler forms of format non-compliance in the remaining models cannot be excluded, though their near-unity unique-coordinate ratios and negligible border-pinning rates argue against it.
+
+\textbf{Direct comparison with trained models.} Our comparison against UMSI relies on published numbers under a different protocol. Running UMSI++ and DeepGaze III under our exact pipeline, metrics, and baselines would quantify the cost of foregoing domain training precisely, and would establish whether trained models also exceed the dataset prior by a wide margin under prior control.
+
+\section{Conclusion}
+
+We presented UIGaze, a study of how closely nine VLMs approximate human visual attention on user interfaces, evaluated against real eye-tracking data and---unlike prior work in this area---against both a content-blind dataset prior and a human split-half ceiling. Those reference points change the conclusion substantially: no model significantly exceeds the prior in raw correlation at any viewing duration---though the best model does exceed it on NSS, indicating that it locates fixated regions better than layout convention even when its overall distribution does not---so we report partial correlation controlling for the prior. Under that measure, VLMs do contribute genuine image-specific information about where people look, that contribution grows monotonically with viewing duration, and a prompt ablation shows the gap at short durations cannot be closed by instruction---VLMs approximate exploratory attention because that is what a semantic importance map corresponds to, not because we asked for it that way. What they capture is specifically the consensual component of attention: their per-image accuracy tracks how strongly human viewers agree with one another, while the prior, at comparable raw correlation, is uncoupled from that agreement. Alignment varies systematically with UI structure, though only partly in step with human consensus---desktop is easiest for models and viewers alike, while web interfaces rank near the bottom for every model despite strong human agreement---and a UI-interaction-specialized model proves anti-predictive of human fixations, dissociating interaction competence from attention modeling. We also document a coordinate-scale non-compliance defect that silently depressed three models' scores by up to $0.24$ CC and would have supported a false conclusion about an entire model family, and we release all raw model responses so that this class of error is auditable. All code, predictions, and evaluation results are available at \url{https://anonymous.4open.science/r/submission-78B5}.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\appendix
+
+\section{Auditing the Coordinate-Scale Inference}
+\label{app:scale}
+
+The corrected results in Section~\ref{sec:scale} depend on inferring, per response and per axis, which scale a model answered on. Since that inference is a heuristic, we audit it across all 17,807 retained responses rather than assume it correct.
+
+\textbf{What the heuristic does.} Most axes need no intervention: 70.4\% are already within $[0, 1.5]$ and pass through untouched. The remainder are rescaled: as fractions of \emph{all} axes, 12.7\% by a 0--1000 grid, 11.3\% by the image dimension (i.e. pixels), 3.0\% by 100, and 2.6\% by 10. After rescaling, 99.2\% of all coordinates fall inside $[0, 1]$; 5.1\% of responses contain at least one coordinate outside it and only 0.09\% have a majority outside, which is the residue expected from models that genuinely place points slightly beyond the image edge.
+
+\textbf{How often the decision is ambiguous.} We call an axis ambiguous when more than one candidate divisor both fits its values into $[0, 1]$ and leaves them spanning at least 30\% of that range---a second candidate that compresses every point toward the origin is not a serious alternative. By that criterion 27.9\% of Gemini 3.1 Flash Lite responses, 28.0\% of UI-TARS responses, and 1.7\% of Gemini 3.1 Pro responses contain an ambiguous axis, typically a 0--1000 grid that is also consistent with pixel coordinates on an image roughly a thousand pixels wide. We resolve these by each model's documented convention.
+
+\textbf{Whether the tie-break matters.} To test the consequence, we recomputed every score while resolving \emph{every} ambiguous axis the opposite way, choosing in each case the alternative whose result differs most from ours. Averaged over the same three runs as the main results, CC at 7s falls from 0.342 to 0.320 for Gemini 3.1 Flash Lite, from 0.326 to 0.324 for Gemini 3.1 Pro, and from 0.171 to 0.163 for UI-TARS 1.5. Even under this adversarial resolution the corrected scores remain far above the clamped values (0.105, 0.144, 0.086), so the finding in Section~\ref{sec:scale} does not rest on how ambiguous cases are decided.
+
+\section{Gaussian Kernel Width Sensitivity}
+\label{app:sigma}
+
+Converting discrete predicted coordinates into a continuous map requires choosing a blur width, and a poor choice could in principle drive our results. We set $\sigma$=40px to match the UEyes heatmap construction. To check that this choice is not load-bearing, we recomputed all metrics at $\sigma \in \{20, 40, 60\}$ on a category-balanced 200-image subset (Table~\ref{tab:sigma}).
+
+Absolute values shift substantially with $\sigma$---every model scores higher at 60px than at 20px, since wider kernels better match the diffuse ground-truth maps---but the comparison between models is stable. GPT-5.4 ranks first and UI-TARS 1.5 last at every width, and the full ordering is near-identical across widths (Spearman $\rho = 0.93$ between $\sigma$=20 and 40, $0.98$ between 40 and 60, $0.90$ between 20 and 60). The only movement is among the closely spaced middle ranks: Gemini 3.1 Pro places third at $\sigma$=20 and fifth at $\sigma$=40, reflecting differences of less than 0.02 CC rather than a substantive reordering.
+
+Values here are computed on the 200-image subset and on the first run only, so they differ slightly from the full-set figures in Table~\ref{tab:overall}. For eight of the nine models the gap is at most 0.006. UI-TARS 1.5 is the exception (0.203 here versus 0.171 over all 1,980 images), because it has the widest spread of per-image scores of any model (std 0.177) and the balanced subset happens to favour it; averaging its three runs on the same subset gives 0.196. The comparison across $\sigma$ within this table is unaffected, since all three columns use the same images.
+
+Two observations are worth noting for future work in this area. First, because absolute scores depend strongly on $\sigma$, cross-paper comparisons of raw metric values are meaningful only when the kernel width and the ground-truth construction match---a further reason to interpret absolute correlations cautiously. Second, the models most penalized at small $\sigma$ are those emitting fewer distinct coordinates, since a sparse point set blurred narrowly leaves large empty regions; this interacts with the output-behavior differences reported in Section~\ref{sec:scale}.
+
+\begin{table}[h]
+\centering
+\caption{CC at 7s under three Gaussian kernel widths, on a category-balanced 200-image subset. Absolute values rise with $\sigma$ while the ranking is essentially preserved.}
+\label{tab:sigma}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \boldmath$\sigma$\textbf{=20px} & \boldmath$\sigma$\textbf{=40px} & \boldmath$\sigma$\textbf{=60px} \\
+\midrule
+GPT-5.4 & 0.276 & 0.402 & 0.444 \\
+Claude Opus 4.6 & 0.240 & 0.349 & 0.390 \\
+Gemini 3.1 Flash Lite & 0.235 & 0.344 & 0.387 \\
+Qwen 3.5 Plus & 0.230 & 0.331 & 0.370 \\
+Gemini 3.1 Pro & 0.237 & 0.327 & 0.351 \\
+Qwen 3.5 Flash & 0.211 & 0.301 & 0.334 \\
+GPT-5.4-mini & 0.184 & 0.296 & 0.344 \\
+Claude Sonnet 4.6 & 0.185 & 0.280 & 0.318 \\
+UI-TARS 1.5 & 0.134 & 0.203 & 0.239 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
