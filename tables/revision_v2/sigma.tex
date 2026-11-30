@@ -1,0 +1,20 @@
+\begin{table}[tbp]
+\centering
+\caption{GPT-5.4 kernel sensitivity at 7s on 199 common run-1 images. The category prior is fixed (CC 0.414). Mean scores and paired model-minus-prior differences have pointwise 95\% intervals. Display pixels are the primary unit; image pixels document the alternative unit convention.}
+\label{tab:sigma}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Unit & $\sigma$ & CC & CC $-$ category prior & $\mathrm{CC}_{\rm partial,cat}$ \\
+\midrule
+Display & 20 & \numci{0.233}{0.218}{0.249} & \numci{-0.180}{-0.205}{-0.156} & \numci{0.187}{0.171}{0.203} \\
+Display & 40 & \numci{0.381}{0.359}{0.402} & \numci{-0.033}{-0.061}{-0.005} & \numci{0.309}{0.285}{0.332} \\
+Display & 60 & \numci{0.448}{0.425}{0.470} & \numci{+0.034}{+0.005}{+0.062} & \numci{0.363}{0.338}{0.388} \\
+Image & 20 & \numci{0.274}{0.255}{0.292} & \numci{-0.140}{-0.168}{-0.112} & \numci{0.223}{0.205}{0.242} \\
+Image & 40 & \numci{0.399}{0.377}{0.422} & \numci{-0.014}{-0.044}{+0.015} & \numci{0.324}{0.300}{0.347} \\
+Image & 60 & \numci{0.442}{0.419}{0.465} & \numci{+0.028}{+0.000}{+0.056} & \numci{0.353}{0.328}{0.377} \\
+\bottomrule
+\end{tabular}
+\end{table}

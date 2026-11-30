@@ -1,0 +1,17 @@
+\begin{table}[tbp]
+\centering
+\caption{CC at 7s for retained April clamped predictions and two processing conditions on the same August responses. August clamping uses the valid-point filter of the original comparison code. Differences have paired image-bootstrap 95\% intervals; 1,980 images per Gemini model and 1,967 for UI-TARS. Collection differences do not identify a causal time effect.}
+\label{tab:scale}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & \shortstack{April\\clamp} & \shortstack{August\\clamp} & \shortstack{August\\corrected} & \shortstack{Corrected $-$ clamp\\same August response} & \shortstack{August $-$ April\\clamped} \\
+\midrule
+Gemini Flash Lite & 0.109 & 0.100 & 0.330 & \numci{+0.229}{+0.219}{+0.240} & \numci{-0.008}{-0.016}{+0.000} \\
+Gemini 3.1 Pro & 0.142 & 0.239 & 0.318 & \numci{+0.079}{+0.072}{+0.086} & \numci{+0.097}{+0.087}{+0.107} \\
+UI-TARS 1.5 & 0.074 & 0.072 & 0.155 & \numci{+0.083}{+0.077}{+0.089} & \numci{-0.002}{-0.005}{+0.001} \\
+\bottomrule
+\end{tabular}
+\end{table}

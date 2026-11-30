@@ -1,0 +1,365 @@
+\documentclass[manuscript,review,anonymous]{acmart}
+
+\AtBeginDocument{%
+  \providecommand\BibTeX{{%
+    Bib\TeX}}}
+
+\newcommand{\numci}[3]{\shortstack{#1\\{\scriptsize[#2, #3]}}}
+
+\setcopyright{none}
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\begin{document}
+
+\title{UIGaze: How Closely Can VLMs Approximate Human Visual Attention on User Interfaces?}
+
+\author{Min Song}
+\email{elik@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\author{Yoonseong Lee}
+\email{lordon@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\author{Yeonhu Seo}
+\email{sean@xebec.io}
+\affiliation{%
+  \institution{Xebec Inc.}
+  \country{South Korea}}
+
+\renewcommand{\shortauthors}{Song et al.}
+
+\begin{abstract}
+How closely can vision-language models predict where people look on user interfaces? We evaluated nine models on 1,980 UEyes screenshots using gaze recordings from 62 participants. All nine showed positive correlations with human gaze after controlling for the average gaze distribution of each interface category. On the same held-out human gaze maps at seven seconds, GPT-5.4 reached a controlled correlation of 0.283, compared with 0.495 between two groups of viewers. All models aligned more closely with gaze accumulated over longer viewing periods. At seven seconds, web interfaces had the lowest mean alignment for both humans and models. Model comparisons with spatial priors depended on the evaluation metric and the width used to smooth predicted points. Reprocessing identical coordinate responses also changed scores. We document these choices alongside saved coordinate predictions for all models and the original response messages retained for three.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10003120.10003121.10003125.10011752</concept_id>
+  <concept_desc>Human-centered computing~Empirical studies in HCI</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10003120.10003121.10003122.10003334</concept_id>
+  <concept_desc>Human-centered computing~User studies</concept_desc>
+  <concept_significance>300</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Human-centered computing~Empirical studies in HCI}
+\ccsdesc[300]{Human-centered computing~User studies}
+
+\keywords{Vision Language Models, Saliency Prediction, Eye Tracking, User Interface}
+
+\maketitle
+
+\section{Introduction}
+
+Where people look in an interface helps researchers examine visual hierarchy and the visibility of interface elements. Eye tracking provides direct observations of gaze, while computational saliency models estimate its spatial distribution from images~\cite{jiang2023ueyes,linardos2021deepgaze2e}. Prompting a Vision Language Model (VLM) to predict gaze offers another approach: a screenshot and a natural-language request can produce weighted coordinates without fitting a saliency model for the study. The resulting heatmap is easy to generate, but its agreement with human viewing must be established separately from the plausibility of its explanation or appearance.
+
+UIGaze investigates this agreement on user interfaces. We evaluate nine VLMs on UEyes~\cite{jiang2023ueyes,jiang2024ueyesdataset}, which contains 1,980 screenshots across desktop, mobile, poster and web categories, with recordings from 62 participants. Each model returns weighted coordinates that are converted into a spatial map. We compare the same prediction with human maps aggregated over the first 1s, first 3s and full viewing trial. Here, zero-shot describes the absence of task-specific training and demonstrations in our evaluation; it does not establish what data appeared in model pretraining.
+
+The evaluation draws on established saliency-benchmarking practices. Spatial priors, metric choice and agreement between viewers all affect how prediction scores should be read~\cite{judd2012benchmark,bylinskii2019metrics,kummerer2015information}. UI-specific location biases have also been documented in UEyes~\cite{jiang2023ueyes}. We use global and category-specific leave-one-image-out priors to characterize these regularities, and partial correlation to measure the residual linear agreement after controlling each prior. We additionally compare models and human participant halves against the same held-out human maps. This separates alignment with a released population aggregate from agreement relative to the observed variation between viewers.
+
+Three questions organize the study. First, how closely do prompted VLM predictions align with human gaze relative to empirical spatial priors and human inter-observer consistency? Second, how does that alignment vary with cumulative viewing duration, prompt, UI category and agreement between viewers? Third, how do map construction and coordinate-response processing affect these comparisons?
+
+The results show positive prior-controlled alignment for all nine models, together with a gap from human inter-observer consistency on matched targets. Alignment increases across cumulative viewing durations, and this ordering persists under the tested prompt variants for GPT and Claude. Human and model alignment are both lowest on web interfaces, although their relative differences across categories vary. The coordinate audit further shows that processing the same response differently can substantially change measured alignment. These findings describe the evaluated outputs and viewing conditions; the duration and consensus analyses motivate, rather than establish, explanations of underlying attention mechanisms.
+
+Our contribution is an empirical characterization of prompted VLM gaze prediction on interfaces. We provide matched model, prior and human comparisons with uncertainty; analyses of duration, prompting, category and human agreement; and an audit of coordinate processing, collection differences and retained evidence. Together, these results specify which aspects of VLM--human agreement are observed in this setting and which conclusions depend on the evaluation conditions. They provide a basis for assessing proposed uses of VLM gaze maps in HCI, where an attractive heatmap alone is insufficient evidence of predictive value.
+
+\section{Related Work}
+
+\subsection{Saliency Prediction and UI Eye-Tracking Data}
+
+Computational saliency methods predict spatial distributions of visual attention, while scanpath methods additionally model the sequence of fixations. UMSI learns visual importance across graphic design types and saliency in natural images~\cite{fosco2020umsi}; DeepGaze IIE studies transfer learning and calibrated fixation prediction across datasets~\cite{linardos2021deepgaze2e}. Sequence-oriented approaches include DeepGaze III for free-viewing scanpaths and EyeFormer for personalized scanpath prediction and GUI layout optimization~\cite{deepgaze3,jiang2024eyeformer}. These tasks and supervision sources differ from eliciting weighted points through a general-purpose VLM prompt. Our study evaluates the latter setting without fine-tuning a predictor on UEyes.
+
+Eye-tracking datasets provide the human observations needed to evaluate such predictions. MIT300 and CAT2000 support saliency benchmarking across visual stimuli~\cite{judd2012benchmark,borji2015cat2000}; SALICON and BubbleView investigate scalable proxies for gaze~\cite{jiang2015salicon,kim2017bubbleview}. For interfaces, FiWI studies webpage saliency~\cite{shen2014webpage}, while UEyes covers desktop, mobile, poster and web screenshots with participant fixation logs and cumulative-duration maps~\cite{jiang2023ueyes,jiang2024ueyesdataset}. The original UEyes study examines location, color and gaze-direction biases across UI types and evaluates dedicated prediction models. We use its released stimuli and recordings to investigate prompted VLM predictions under a common protocol, including reconstructed participant-half maps for direct model--human comparisons.
+
+\subsection{Spatial Priors, Metrics and Human References}
+
+The importance of reference predictors is established in saliency evaluation. Center bias can contribute to model scores independently of the specific image content~\cite{tatler2007central}, and benchmarking work has incorporated chance, center-bias and human-performance references~\cite{judd2012benchmark}. Bylinskii et al.~\cite{bylinskii2019metrics} show that evaluation metrics respond differently to prediction errors and viewing biases. K\"ummerer et al.~\cite{kummerer2015information} formulate probabilistic model comparison using information gain relative to a baseline. Our partial-correlation analysis concerns residual linear map agreement under a specified prior; it is a different quantity from probabilistic information gain.
+
+Human inter-observer consistency provides a complementary reference whose value depends on the observations and map construction used. In UIGaze, the human and model comparison shares the same held-out participant-half target, and uncertainty includes variation across retained participant partitions. The empirical question is how the evaluated VLM predictions compare under these established reference principles.
+
+\subsection{VLM Predictions of Gaze and Interface Locations}
+
+Several studies connect vision-language representations with human visual behavior. NevaClip combines CLIP representations with a visual-attention algorithm to predict scanpaths without gaze-specific training~\cite{zanca2023clip}. SalBench evaluates VLM detection of visually salient features through odd-one-out and referring tasks~\cite{salbench2025}. These tasks offer evidence about aspects of visual processing but differ from predicting aggregate gaze on UI screenshots.
+
+Wang and Vallejo~\cite{wang2026gaze} provide a closely related coordinate-based approach: they prompt VLMs for weighted gaze locations, smooth the locations into maps, and compare predictions with gaze recorded from ten viewers of 33 safety-relevant scenes. UIGaze applies this general elicitation approach to interface data and examines variation across UI categories, cumulative viewing durations and human agreement. Its matched prior and human comparisons quantify model alignment in the evaluated interface setting.
+
+UI grounding and action are another relevant but distinct evaluation setting. SeeClick and Ferret-UI study locating interface elements from instructions, while UI-TARS addresses GUI interaction~\cite{screenspot2024,you2024ferretui,qin2025uitars}. We include UI-TARS 1.5 as one model case and measure its prompted gaze predictions. Interaction success itself is not measured in our experiment. More broadly, work on synthetic study data and simulated participants raises questions about how well language-model outputs represent human behavior~\cite{hamalainen2023synthetic,kapania2025simulacrum}. Gaze prediction provides a setting in which generated outputs can be compared with recorded behavior, while retaining the distinction between agreement with an aggregate and prediction of individual people.
+
+\subsection{Structured Spatial Output}
+
+Coordinate-based evaluation depends on interpreting the returned units and values. UI grounding and action systems use explicit coordinate conventions~\cite{screenspot2024,qin2025uitars}, and research on constrained generation shows that output-format requirements can affect model performance~\cite{tam2024format}. Our retained responses allow us to quantify how alternative coordinate-processing rules change downstream gaze scores for three models. The separate collection-period comparisons and provenance manifest identify which differences can be studied using the same response text and where missing records limit the audit.
+
+\section{Methodology}
+
+\subsection{Dataset and Evaluation Samples}
+We use UEyes~\cite{jiang2023ueyes,jiang2024ueyesdataset}, which contains 1,980 UI screenshots, with 495 each from desktop, mobile, poster and web categories, and eye-tracking recordings from 62 participants. We used the publicly released eye-tracking recordings from UEyes and recruited no additional participants. In UEyes, each screenshot was presented for a nominal seven-second viewing trial. The released maps aggregate the first 1s, first 3s and the full trial (labelled 7s). We compare the \emph{same} model prediction with all three cumulative targets; we do not elicit three duration-specific predictions or treat the targets as disjoint attention stages.
+
+The retained full study has 53,435 nonempty predictions out of 53,460 planned image--model--run combinations. Each Qwen model lacks six combinations, and UI-TARS lacks thirteen. Model comparisons use the 1,965 images with all three runs for all nine models. Direct model--human comparisons additionally require five valid participant partitions at every duration, giving 1,942 images. One released image has empty 1s and 3s fixation masks; it is omitted only from NSS and AUC at those durations. Model-specific available-case results and all exclusions are retained in the accompanying tables.
+
+\subsection{VLM Prediction and Map Construction}
+\label{sec:pipeline}
+A screenshot and a text prompt are sent in one user message. The base prompt requests 30--50 points with normalized horizontal and vertical coordinates and an attention-intensity weight; Appendix~\ref{app:prompts} gives the exact prompt and ablation replacements. No task-specific saliency training is performed in this study. We evaluate the returned coordinates rather than any internal attention weights of the models.
+
+Each retained point contributes its intensity at pixel $(\min(\lfloor xW\rfloor,W-1),\min(\lfloor yH\rfloor,H-1))$ on a canvas of the original image dimensions. We match the UEyes display convention using
+\[
+\sigma_{\mathrm{image}}=\frac{40}{\min(1920/W,1200/H)},
+\]
+where 40 is in \emph{display pixels}, not original-image pixels. Weighted impulses are Gaussian-smoothed with reflected boundaries and four-standard-deviation truncation, peak-normalized, and converted to 8-bit levels by truncation. The evaluation does not re-encode the generated map as JPEG. An exact separable implementation was checked against the dense Gaussian-filter implementation. Kernel sensitivity changes only the prediction-map width while holding targets and priors fixed (Appendix~\ref{app:sigma}).
+
+For the three recollected models, a retained scale-aware parser infers divisors separately for each coordinate axis. Values with magnitude at most 1.5 pass through; larger values are divided using magnitude thresholds and model-dependent grid/pixel preferences, then clipped to $[0,1]$. This is a heuristic whose alternatives are evaluated in Appendix~\ref{app:scale}. The other six models retain their April coordinate JSON. The April client decoded each response, converted \texttt{x}, \texttt{y} and \texttt{intensity} to floating-point values, clamped them to $[0,1]$, and serialized the resulting list. It did not separately save the response before this processing. Section~\ref{sec:scale} distinguishes processing effects on the same retained responses from differences between collections.
+
+\subsection{Models and Collection Conditions}
+\label{sec:setup}
+Table~\ref{tab:models} lists the nine configured model identifiers. Calls used OpenRouter. Full-study-era source specifies temperature 0.1, a maximum of 8,192 output tokens, a strict JSON schema containing a \texttt{points} array, and the response-healing plugin. The requested response consists of coordinates and intensity weights. Although the prompt requests a JSON array, the schema requests an object containing that array; the parser accepts both. No generation seed was specified in the API requests; the sampling and bootstrap seeds below are separate analysis settings. Google requests specify Google AI Studio with fallback disabled; the retained code does not pin the other providers. A 40-image pilot with ten runs preceded the three-run full collection. Initial pilot source used a 4,096-token limit, so the later configuration is not assigned retrospectively to all pilot calls.
+
+The initial full collection was in April 2026. Gemini Pro, Gemini Flash Lite and UI-TARS were recollected in August after the coordinate audit; the ablation was also collected in August. These month labels are supported by the manuscript's collection record and retained repository snapshots. Per-request timestamps and payload logs were not retained. August source additionally re-encodes images exceeding a 5\,MiB base64-size threshold as JPEG at quality 90, capping the long side at 2,048 pixels. Two full-study screenshots trigger this rule; neither is in the ablation subset. Cross-month checks include a sensitivity excluding these two images.
+
+\input{tables/revision_v2/models.tex}
+
+\subsection{Spatial Priors and Human Inter-Observer Consistency}
+\label{sec:baselines}
+We evaluate global and category-specific leave-one-image-out priors. For each duration separately, released maps are resized to a $512\times512$ canonical space, the current image is removed from the relevant sum, and the average of the remaining maps is resized to the target image. Both priors use human data from other images; they are empirical benchmark references, not predictors deployable without such data. Additional references are a constant map, deterministic uniform random noise, and centered Gaussians with widths $0.15$, $0.25$ and $0.35\min(H,W)$.
+
+For human maps, we follow the released-map producer's valid BPOG coordinates, display letterboxing, strict image bounds and fixation-duration weights (\texttt{FPOGD}). The 1s and 3s subsets use \texttt{TIME}; the 7s reconstruction includes the whole media trial. Matching these conventions raises the reconstruction correlation on the original 30-image, 7s check from 0.8024 to 0.99996. Across all 1,980 images, mean reconstruction CC is 0.9989--0.9991 across durations. Twelve images have CC below 0.99 in at least one duration; we retain them and separately report their exclusion with priors fixed.
+
+For each image with sufficient observations, participants are randomly divided into A and B five times, assigning $\lfloor n/2\rfloor$ to A. The same partitions are reused across durations. Human inter-observer consistency is A's agreement with B. To make the model comparison directly comparable, each model is also evaluated against \emph{that same B}, using CC and both prior-controlled correlations. We require at least four participants and nonempty, positive-weight halves. Scores against released full-pool maps are reported separately. We report inter-observer consistency as a reference, without converting model/human correlation ratios into percentages of human attention captured.
+
+\subsection{Metrics and Statistical Analysis}
+We report CC, SIM, KL, NSS and AUC~\cite{bylinskii2019metrics}. CC measures linear map agreement; SIM and KL compare normalized densities; NSS scores standardized predictions at marked fixation pixels. AUC is computed as the exact probability that a marked fixation pixel outranks a nonfixated pixel, with half credit for ties. Every marked pixel counts once, and a constant prediction has AUC 0.5. We mark NSS and AUC unavailable for empty or all-positive fixation masks. Constant-map CC and NSS are assigned zero as an explicit implementation convention.
+
+The primary measure is category-prior-controlled partial CC:
+\[
+\mathrm{CC}_{\mathrm{partial,cat}}
+=\frac{r_{pg}-r_{pc}r_{gc}}{\sqrt{(1-r_{pc}^{2})(1-r_{gc}^{2})}},
+\]
+where $p$, $g$ and $c$ are the prediction, target and category prior. Global-prior-controlled CC is reported alongside it. These measure residual linear agreement after controlling the specified prior; they do not remove every spatial bias or identify an attention mechanism. A prior controlled for itself has no interpretable residual score and is left blank in the tables.
+
+Model runs are averaged within image before inference. Means and paired differences use 10,000 category-stratified image-bootstrap resamples (seed 42), preserving the same image draws across compared conditions. Human comparisons use nested resampling: images are drawn within category, then one of their five retained partitions is selected per draw (seed 4242), shared by human and model. These intervals reflect the observed finite partition set, not resampling newly recruited participants. All reported intervals are pointwise 95\% percentile intervals without multiplicity correction; model orderings are descriptive. Uncertainty is conditional on the retained responses, targets and empirical priors.
+
+For the 200-image prompt ablation (50 per category; seed 202), each condition has one response per image. Paired comparisons use each model's intersection of valid responses across all prompts. GPT and Claude retain all 200 images; Qwen's 86 complete cases are supplementary because availability differs substantially across conditions. Prompts were collected sequentially, so effects are observed contrasts rather than randomized causal estimates. The separate collection-period check uses each model's valid August \emph{base} cases, compared with its April three-run mean and, as a sensitivity, April run 1.
+
+Category comparisons use matched human-B targets and identical metrics. For consensus analysis, we correlate per-image human inter-observer CC with model scores averaged across the same five partitions. Category-adjusted associations subtract category means from both variables. Their intervals resample images within categories; additional analyses resample the five partitions within image. Because model and human scores share B, target quality and shared measurement variation can contribute to the association.
+
+\subsection{Retained Materials}
+The retention manifest records 53,435 full-study coordinate JSON predictions, exact source-confirmed prompts, configured model identifiers, collection periods and evaluation code. For the three recollected models it additionally includes 17,807 August response messages saved before client-side parsing, paired with their coordinate JSON, and 17,820 April coordinate JSON backups saved after clamping. There are also 48 separate diagnostic messages, 3,600 pilot coordinate predictions and 1,755 ablation JSON files, including 105 empty arrays. The April, pilot and ablation collections retain the processed coordinate results without separate pre-parsing messages. Appendix~\ref{app:repro} distinguishes these processing stages and the available request records. For the reanalysis, we used an AI coding assistant to write and run code for gaze map construction, scoring, and sensitivity analyses, check table values against the outputs, and plot the results.
+
+\section{Results}
+
+\subsection{Model Alignment and Spatial Priors}
+\label{sec:overall}
+Table~\ref{tab:overall} reports 7s alignment against released full-pool maps on the common model cohort. GPT-5.4 has the highest mean category-controlled CC, 0.319 [0.312, 0.326], followed by the two Gemini variants at approximately 0.291. All nine models have positive mean category-controlled CC with intervals above zero. This indicates residual linear alignment beyond the specified category prior. Global-prior-controlled estimates are provided in Table~\ref{tab:globalpartial}.
+
+The comparison with priors depends on both metric and map construction. At the primary 40-display-pixel setting, GPT-5.4's raw CC is 0.389, compared with 0.403 for the category prior and 0.391 for the global prior. Its paired category-prior difference is $-0.014$ [$-0.024$, $-0.005$]; the global-prior difference is $-0.002$ [$-0.012$, 0.007]. At 7s, GPT-5.4 exceeds the category prior on NSS by 0.024 [0.008, 0.040], but has lower SIM and AUC and higher KL (Table~\ref{tab:prior}). In the kernel sensitivity subset, GPT-5.4 exceeds the category prior in raw CC at 60 display pixels (Appendix~\ref{app:sigma}).
+
+UI-TARS has the lowest mean category-controlled CC (0.090 [0.082, 0.097]) among these models. Its AUC is 0.568 [0.565, 0.572], above the 0.5 chance reference, and its CC and NSS are positive. This evaluation does not independently measure interface-operation competence or isolate the effects of training domain and parameter scale.
+
+\input{tables/revision_v2/overall.tex}
+\input{tables/revision_v2/prior.tex}
+
+\subsection{Comparison with Human Inter-Observer Consistency}
+\label{sec:human}
+Table~\ref{tab:human} compares models and human A against the identical human-B target. At 7s, human inter-observer CC is 0.565 [0.558, 0.573], while GPT-5.4 scores 0.350 [0.344, 0.357]. Under category-prior control the corresponding values are 0.495 [0.486, 0.503] and 0.283 [0.276, 0.290]. The paired model-minus-human difference is $-0.212$ [$-0.220$, $-0.204$]. All nine models remain below this human reference on CC and both partial correlations at all three durations. The reference is agreement between the observed participant halves.
+
+\input{tables/revision_v2/human.tex}
+
+\subsection{Alignment with Cumulative Viewing Durations}
+\label{sec:duration}
+Category-controlled alignment increases from 1s to 3s to 7s for every evaluated model on the common released-target cohort. The paired intervals for both adjacent-duration differences are above zero. GPT-5.4 increases from 0.129 [0.123, 0.135] to 0.235 [0.228, 0.243] and 0.319 [0.312, 0.326] (Table~\ref{tab:duration}). Figure~\ref{fig:duration} separates these released-target results from the matched human comparison.
+
+Human inter-observer CC also increases across the cumulative targets, from 0.309 [0.300, 0.317] at 1s to 0.510 [0.502, 0.518] at 3s and 0.565 [0.558, 0.573] at 7s on the matched cohort. Longer targets contain additional observations and potentially more reliable aggregates. The observed increases therefore describe alignment with cumulative-duration maps; they do not distinguish a later exploration mechanism from changes in fixation count or target reliability.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/revision_v2/fig_duration_cc.pdf}
+\caption{Category-controlled alignment across cumulative durations. Left: released full-pool targets, 1,965 images. Right: models and human A against the same human-B target, 1,942 images. Colored curves highlight three models; gray curves show the other six. Bands are pointwise 95\% intervals for highlighted curves, using image resampling on the left and nested image/split resampling on the right. The two panels use different targets and are interpreted separately.}
+\Description{Two line plots show increasing alignment across cumulative durations. The matched-target panel includes human inter-observer consistency above the model curves.}
+\label{fig:duration}
+\end{figure}
+\input{tables/revision_v2/duration.tex}
+
+\subsection{Prompt Ablation}
+\label{sec:ablation}
+We compare the base prompt with \texttt{first1s}, which explicitly requests the first second, and \texttt{free\_n}, which relaxes the number of points (Tables~\ref{tab:ablation} and~\ref{tab:ablationeffects}). For GPT-5.4 and Claude Opus, all three prompts retain the 1s $<$ 3s $<$ 7s pattern in the primary metric, with positive paired adjacent-duration intervals. Prompt contrasts nevertheless vary by model and target duration. For example, \texttt{first1s} increases GPT-5.4's 3s score by 0.022 [0.007, 0.037], while its 1s and 7s difference intervals include zero. Claude's 7s increase is 0.020 [0.009, 0.032]. The lower bound for its 1s increase is close to zero and should not be read as a large or decisive effect.
+
+The \texttt{first1s}-minus-base change in the 7s--1s gap is 0.002 [$-0.013$, 0.017] for GPT and 0.010 [$-0.001$, 0.021] for Claude. These intervals do not establish equivalence or prompt invariance. The supported result is that the cumulative-duration differences remain in the tested prompt conditions. The experiment does not establish a general limit of prompting or identify a specific early-visual-processing deficit.
+
+Qwen has 86 images with nonempty predictions in all three conditions, compared with 200 for each primary model. Its condition-level failures and complete-case estimates are included in the accompanying tables, separately from GPT and Claude. Those estimates do not represent the full intended Qwen sample.
+
+\input{tables/revision_v2/ablation.tex}
+\input{tables/revision_v2/ablation_effects.tex}
+
+\subsection{Differences across UI Categories}
+\label{sec:category}
+Using the same human-B targets and category-controlled CC for humans and models, web has the lowest mean at 7s for human A and all nine models (Table~\ref{tab:category}; Figure~\ref{fig:category}). Human agreement is 0.426 [0.410, 0.441] for web, compared with 0.499 for desktop, 0.568 for mobile and 0.486 for poster. Each human web-minus-other-category interval is below zero; raw CC and global-prior-controlled CC give the same web-minimum result. The corresponding GPT-5.4 means are 0.199 for web, 0.340 for desktop, 0.322 for mobile and 0.270 for poster.
+
+Some model category differences remain uncertain: the web--poster intervals include zero for GPT-mini, Qwen Flash and UI-TARS, as does UI-TARS's web--mobile interval. Nor is web uniformly the category with the largest model--human gap. For GPT at 7s, the web-versus-desktop difference in that gap is $-0.068$ [$-0.089$, $-0.047$], whereas web-versus-poster is $-0.011$ [$-0.033$, 0.011] and web-versus-mobile is 0.020 [$-0.003$, 0.043]. Category difficulty is thus shared in part, without establishing that human agreement fully explains model performance.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/revision_v2/fig_category_cc.pdf}
+\caption{Human and model category-controlled CC at 7s against matched human-B targets. Points are means; bars are pointwise nested image/split 95\% intervals. Human agreement is highest for mobile and lowest for web. Model category orderings vary, with web the lowest point estimate for every model.}
+\Description{Four aligned dot-and-interval plots compare human inter-observer consistency and nine models across desktop, mobile, poster and web. Web has the lowest human and model point estimates.}
+\label{fig:category}
+\end{figure}
+\input{tables/revision_v2/category.tex}
+
+\subsection{Association with Human Consensus}
+\label{sec:consensus}
+Images with greater human inter-observer consistency also tend to yield greater model alignment (Table~\ref{tab:consensus}). For GPT-5.4, the image-level correlation between human inter-observer CC and model category-controlled CC is $r=0.476$ [0.442, 0.509]. After removing category means from both variables, it is 0.450 [0.414, 0.485]. All model associations remain positive in the additional split and twelve-image-exclusion checks. These are associations with observed inter-observer consistency; shared targets and their reliability remain possible contributors.
+
+To compare models with priors, we separately evaluate all predictors against the same released full-pool maps. Here GPT's raw-CC association with human consistency is $r=0.489$ [0.455, 0.521], while the category prior has $r=0.180$ [0.139, 0.222] and the global prior $r=0.155$ [0.115, 0.197]. The paired GPT-minus-category-prior correlation difference is 0.309 [0.256, 0.361]. The model and priors both covary with human agreement, with a stronger association for the model. These results do not isolate a shared attention component or partition the association into causal contributions from reliability and cognition.
+
+\input{tables/revision_v2/consensus.tex}
+
+\subsection{Coordinate Processing and Collection-Period Checks}
+\label{sec:scale}
+The retained responses show why coordinate handling matters. On the same August responses, scale-aware processing raises 7s CC relative to filtered clamping by 0.229 [0.219, 0.240] for Gemini Flash Lite, 0.079 [0.072, 0.086] for Gemini Pro and 0.083 [0.077, 0.089] for UI-TARS (Table~\ref{tab:scale}; Figure~\ref{fig:scale}). Category-controlled CC also increases for all three models at all three durations, with paired intervals above zero.
+
+The clamping comparison first filters incomplete point entries, matching the historical comparison script. This differs from the actual April parser, which would fail on 648 August messages containing one incomplete entry each (four Gemini Pro and 644 UI-TARS). We record these failures separately. Restricting to images whose three responses are all compatible with the strict April parser preserves the positive primary-metric processing differences. The comparison therefore quantifies processing the retained valid points, not the retries or response availability that the original collection code would have produced.
+
+Collection-period changes are distinct. With the clamping comparison held fixed, Gemini Pro's 7s CC increases by 0.097 [0.087, 0.107] between retained April and August collections. Flash Lite's difference is $-0.008$ [$-0.016$, 0.0001] and UI-TARS's is $-0.002$ [$-0.005$, 0.001]; Flash Lite's category-controlled difference is slightly negative ($-0.0075$ [$-0.0139$, $-0.0013$]). Removing the two re-encoded images does not change interval-direction classifications in these checks. The retained April coordinate JSON lacks a separate pre-clamping message record. Together with the absent request-level logs, this limits attribution of collection differences to serving drift or improved format compliance.
+
+On the separate 200-image August-base comparison, GPT and Claude have small 7s category-controlled changes relative to their April three-run means: $-0.003$ [$-0.015$, 0.008] and $-0.001$ [$-0.011$, 0.008]. Qwen decreases by $-0.091$ [$-0.117$, $-0.065$] among its 148 valid August-base cases; 33 base files are empty and 19 missing. These observations support reporting model-specific collection differences, rather than declaring temporal equivalence or generalizing Qwen's complete-case results to all 200 images.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/revision_v2/fig_scale_artifact.pdf}
+\caption{CC at 7s for April clamped predictions, August filtered clamping and August scale-aware parsing. Points and bars show means and pointwise image-bootstrap 95\% intervals on each model's three-run-complete images. August processing conditions share the same responses; differences across months can also reflect collection conditions and response variation. Paired differences are reported in Table~\ref{tab:scale}.}
+\Description{Three dot-and-interval series per model show increased CC under scale-aware processing of the same August responses. Gemini Pro also shows a difference between the two collection periods under clamping.}
+\label{fig:scale}
+\end{figure}
+\input{tables/revision_v2/scale.tex}
+
+\subsection{Illustrative Predictions}
+\label{sec:qualitative}
+Figure~\ref{fig:qualitative} shows the highest and lowest category-controlled alignment among GPT-5.4 run-1 predictions in the common cohort whose 7s target entropy is at least the cohort median. Selection and displayed scores both use the exact first-run map. The examples are mobile, image 319181, CC $0.741$ and $\mathrm{CC}_{\rm partial,cat}=0.738$ and poster, image 935066, CC $0.295$ and $\mathrm{CC}_{\rm partial,cat}=-0.271$. They illustrate variation in spatial overlap; they do not identify its semantic or perceptual cause or establish utility in a design task.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\linewidth]{figures/revision_v2/fig_qualitative.pdf}
+\caption{Illustrative higher- and lower-alignment GPT-5.4 predictions, selected as described in Section~\ref{sec:qualitative}. Columns show the original screenshot, the evaluated first-run model map and the released 7s human map. Both maps are peak-normalized and use the same color scale. Scores correspond to the displayed maps.}
+\Description{Two rows show UI screenshots beside their model and human heatmaps, illustrating a higher-alignment and a lower-alignment case selected by category-controlled correlation.}
+\label{fig:qualitative}
+\end{figure}
+
+\section{Discussion}
+
+\subsection{Alignment beyond Spatial Priors}
+
+The evaluated VLM predictions retain positive linear agreement with human gaze after controlling the category prior. At the same time, all nine models fall below human inter-observer consistency when model and human predictions share a target. This combination characterizes a measurable association with interface gaze together with substantial remaining differences from the observed agreement between viewers. The human reference is specific to the participant halves and viewing conditions in UEyes.
+
+The empirical priors also capture considerable structure. At the primary kernel width, GPT-5.4's raw CC is close to the global prior and below the category prior, while its category-controlled CC remains positive. These results answer different questions: absolute similarity to a human map and residual linear agreement after removing the component associated with a specified prior. Positive partial correlation does not imply that the model outperforms the prior on the original metric, nor does it identify which image features account for the residual agreement.
+
+Metric and map-construction dependence give these comparisons practical meaning. GPT-5.4 exceeds the category prior on NSS at 7s but scores lower on AUC, and changing prediction-map width reverses its raw-CC comparison with the prior in the sensitivity subset. Thus a conclusion about better fixation localization cannot be inferred from NSS alone. For studies using prompted point predictions, the coordinate-to-map transformation is part of the evaluated system. Reporting that transformation alongside multiple metrics and paired prior contrasts makes its effects visible.
+
+\subsection{Cumulative Duration and Prompt Sensitivity}
+
+The consistent increase in alignment across 1s, 3s and 7s describes how a fixed VLM prediction relates to increasingly long cumulative gaze records. Human inter-observer consistency increases over the same targets. Longer records include more observations as well as possible changes in spatial coverage, so the duration pattern combines properties of the target with properties of the prediction.
+
+Explicitly requesting first-second gaze changes alignment differently across models and durations. The cumulative-duration ordering nevertheless persists for GPT and Claude under all three tested prompts. This is a useful empirical boundary for these prompt conditions, while the paired gap-change intervals leave uncertainty about the magnitude of prompt effects. A hypothesis that VLM outputs emphasize semantically prominent regions could be examined with independent element annotations and fixation-count-matched or disjoint-window targets. The present results do not distinguish that hypothesis from differences in target reliability or coverage.
+
+\subsection{Category Differences and Human Agreement}
+\label{sec:consensual}
+
+Web interfaces have the lowest mean alignment for both the models and human participant halves under the matched comparison. The model--human gap does not increase uniformly for web relative to every other category. These findings show why a category-level model score is more informative when accompanied by human consistency on the same metric and target. They also leave substantial within-category variation: model alignment remains positively associated with human agreement after removing category means.
+
+That association suggests that interfaces eliciting more consistent viewing are also easier for the evaluated models to align with. It does not establish a decomposition of gaze into a shared component captured by VLMs and an individual component they cannot capture. Both scores use the same held-out human maps, whose reliability can contribute to their association. A stronger test would relate model predictions to human agreement estimated from independent participant groups. Explanations based on layout density, semantic prominence or conventional entry points likewise require measurements of those properties rather than inferring them from category labels.
+
+\subsection{Coordinate Processing and Model Comparisons}
+\label{sec:uitars}
+
+The response audit identifies a concrete source of variation in prompted gaze evaluation. Scale-aware processing substantially improves alignment relative to filtered clamping on the same retained August responses. Alternative-divisor and strict-parser-compatible checks retain the direction of the primary-metric improvement. This supports reporting the effects of the processing rules, while the true units intended in an ambiguous response remain uncertain.
+
+Collection differences require a separate interpretation. Gemini Pro's score increases across collections with clamping held fixed, while Qwen Plus declines in its available August-base cases. Identifiers and retained source configurations are insufficient to identify the cause: response variation, collection conditions and service changes are not fully separable without request-level records. Future collections can make these comparisons more auditable by retaining request payloads, returned message content, parsed coordinates, processing versions and serving metadata together.
+
+UI-TARS illustrates the scope of the model comparison. Its corrected AUC is above chance and its CC and NSS are positive, but it has the lowest category-controlled alignment among the nine evaluated models. This is evidence about that model's gaze predictions under the tested prompt and processing rules. A comparison of interaction ability with gaze prediction would additionally require matched measurements of both abilities, and cannot be inferred from the model's intended application alone.
+
+\subsection{Proposed Uses in Interface Evaluation}
+\label{sec:practice}
+
+One potential use of prompted gaze maps is to help designers generate hypotheses about which regions of a prototype merit attention in a subsequent user study. The present evaluation establishes spatial alignment under a benchmark protocol, not that showing these maps improves design decisions. Testing this proposal would require a design task with measured outcomes, comparisons with existing tools or no-map assistance, and human gaze from the intended use context. In particular, the observed correlations do not validate predictions of which layout change will improve visibility or task performance. The empirical results here provide reference measurements for such a study, rather than evidence of an already effective design workflow.
+
+\section{Limitations and Future Work}
+\label{sec:limitations}
+
+\textbf{Dataset and task scope.} The evaluation concerns static screenshots, the UEyes participant sample and its recorded viewing trials. Aggregate maps do not describe each person's gaze or establish performance during interactive, goal-directed use. The empirical priors also use human data from other UEyes images, so their scores characterize this benchmark rather than a deployment without human data. Evaluation on independent interfaces and user tasks would test the transfer of the observed patterns.
+
+\textbf{Unknown training exposure.} UEyes and its associated data are public, and we do not know whether the evaluated models encountered the screenshots, gaze maps or related material during training. The observed duration patterns cannot rule out such exposure. Evaluating newly collected stimuli with documented provenance would help address this uncertainty. Our use of zero-shot refers only to the study's prompting and absence of task-specific fitting.
+
+\textbf{Finite observations and analysis choices.} Main model comparisons average three runs per image, while the prompt ablation has one response per condition and sequential collection. Primary ablation comparisons include all 200 images for GPT and Claude. Qwen contributes 86 complete cases because valid-response availability varies by prompt. Human uncertainty is based on five retained participant partitions. The reported intervals are pointwise and conditional on the observed responses, target maps and priors. Kernel sensitivity covers a 199-image, single-run subset, not a full-dataset optimization of map construction.
+
+\textbf{Response provenance and collection differences.} Coordinate JSON predictions are retained for all nine models, with missing and empty cases enumerated. Separate messages before client-side parsing are retained for the three recollected models, but not for the April, pilot or ablation collections. April values within $[0,1]$ were preserved after float conversion; boundary values alone cannot show whether clamping occurred. Exact request times and per-call serving records are unavailable, limiting attribution of collection differences to a particular service change.
+
+\textbf{Predictor and application comparisons.} We did not evaluate a dedicated saliency predictor under this exact protocol or independently measure UI interaction ability. The study therefore does not compare the relative benefits of domain-specific training, parameter scale or interaction-oriented training. A matched comparison with conventional predictors is a direction for future work. The proposed design application also requires its own evaluation before claims about practical benefit can be made.
+
+\section{Conclusion}
+
+UIGaze evaluates prompted gaze predictions from nine VLMs on interface screenshots using spatial priors and a matched human inter-observer reference. The models retain positive alignment after category-prior control, while remaining below human consistency on the same held-out targets. Their alignment increases across cumulative viewing durations, varies across UI categories and is positively associated with agreement between viewers. Web has the lowest mean human and model alignment in the matched comparison. Prompt effects are model- and duration-specific, while comparisons with empirical priors depend on metric and map construction. The coordinate audit further demonstrates substantial processing effects on identical retained responses. Together, these results characterize the evaluated VLM predictions without equating aggregate agreement with a human attention mechanism or validated design utility. Exact prompts, saved coordinate JSON, evaluation outputs and a retention manifest document the evidence, distinguishing processed predictions from the separately retained pre-parsing messages.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\appendix
+\section{Coordinate-Scale Sensitivity}
+\label{app:scale}
+We replayed the scale-aware parser on all 17,807 retained August messages and reproduced the stored parsed coordinates and intensities exactly. This checks parser consistency, not the true coordinate units intended by the model. For each coordinate axis, the alternative-rule candidates are divisors in $\{1,10,100,1000,D\}$, where $D$ is the original image width or height, satisfying $0.30\leq\max|v|/d\leq1$. Duplicate numerical divisors count once. This is a maximum-coordinate criterion, not a test that points span 30\% of the image.
+
+Among candidates different from the chosen divisor, the alternative maximizes the difference in the normalized maximum coordinate. Values with magnitude at most 1.5 still pass through, and intensity handling is fixed. Consequently this is a specified coordinate-displacement sensitivity, not a worst-score optimization over all possible interpretations. The alternative changes the final parsed points in 3,527 responses. It lowers 7s CC by 0.025 for Flash Lite, 0.001 for Gemini Pro and 0.009 for UI-TARS. Nevertheless, alternative-minus-clamped category-controlled CC remains positive with intervals above zero for all three models at all three durations (Table~\ref{tab:scalealt}). The same direction holds in the strict-parser-compatible cohorts. Alternative robustness does not validate each inferred coordinate scale.
+
+\input{tables/revision_v2/scale_alt.tex}
+
+\section{Kernel Width and Reconstruction Sensitivity}
+\label{app:sigma}
+We vary prediction-map width over 20, 40 and 60 display pixels on the original sensitivity sample's 199 images with run 1 available for all nine models. The released targets, fixation masks and duration-specific priors remain fixed. CC, SIM, KL, NSS, AUC and both partial correlations, including paired prior contrasts and intervals, are reported in the accompanying \texttt{kernel\_all\_metrics.csv} and \texttt{kernel\_paired\_prior.csv}. Image-pixel widths are included separately to document the unit distinction.
+
+For GPT-5.4 at 7s, raw CC increases from 0.233 to 0.381 to 0.448 as display width increases, while category-prior CC remains 0.414. The paired model-minus-prior difference changes from $-0.180$ [$-0.205$, $-0.156$] at 20 pixels to $-0.033$ [$-0.061$, $-0.005$] at 40 and $+0.034$ [0.005, 0.062] at 60 (Table~\ref{tab:sigma}). Thus the raw-CC comparison is kernel-dependent. This single-run subset does not identify an optimal kernel for the full dataset; the primary analysis retains the display-matched 40-pixel rule. Positive prior-controlled alignment remains across tested widths, and GPT's cumulative-duration differences remain positive.
+
+\input{tables/revision_v2/sigma.tex}
+
+The twelve images with full-pool reconstruction CC below 0.99 are removed in a separate evaluation-only sensitivity. Targets, participant partitions and prior pools are fixed: the model cohort changes from 1,965 to 1,953 images and the matched human cohort from 1,942 to 1,930. The main prior-controlled alignment, cumulative-duration and model--human comparisons retain their directions. In the category/consensus analysis, human web agreement remains lowest at 7s and all reported consensus associations remain positive. Some small category contrasts change whether their intervals include zero (two of 270 category contrasts and five of 243 gap interactions); these cases are listed rather than treating every comparison as invariant. None of 296 consensus-correlation interval classifications changes.
+
+\input{tables/revision_v2/global_partial.tex}
+
+\section{Exact Prompt Specification}
+\label{app:prompts}
+The base prompt below is reconstructed verbatim from retained source. The accompanying \texttt{base.txt}, \texttt{first1s.txt} and \texttt{free\_n.txt} preserve the exact source strings and newlines; actual per-request payloads were not retained.
+
+\begin{quote}\begin{minipage}{\linewidth}\small\ttfamily\raggedright
+You are an expert in visual attention and UI design.
+\par\noindent Given this UI screenshot, predict where users would look within the first few seconds.
+\par\noindent Output ONLY a JSON array of gaze points with NO additional text:
+\par\noindent [\{"x": <0.0-1.0>, "y": <0.0-1.0>, "intensity": <0.0-1.0>\}, ...]
+\par\noindent 
+\par\noindent Rules:
+\par\noindent - x: normalized horizontal position (0=left edge, 1=right edge)
+\par\noindent - y: normalized vertical position (0=top edge, 1=bottom edge)
+\par\noindent - intensity: predicted attention strength (1.0=highest attention)
+\par\noindent - Output 30-50 points covering all areas of high visual saliency
+\par\noindent - Focus on: text headings, buttons, images, navigation elements, and other salient UI components
+\par\noindent - Distribute points to reflect the likely distribution of human visual attention
+\end{minipage}\end{quote}
+
+{\raggedright
+The \texttt{first1s} variant replaces \texttt{predict where users would look within the first few seconds.} with \texttt{predict where users would look within the FIRST 1 SECOND of viewing - only the initial reflexive fixations, not later exploratory gaze.}
+
+The \texttt{free\_n} variant replaces \texttt{- Output 30-50 points covering all areas of high visual saliency} with \texttt{- Output as many points as needed to describe the attention distribution (anywhere from 5 to 80 points)}. Each variant makes only that substitution to the base prompt. The structured-response schema separately requires a \texttt{points} array whose entries contain numeric \texttt{x}, \texttt{y} and \texttt{intensity} fields; it does not impose numeric range bounds.
+\par}
+
+\section{Provenance and Audit Boundaries}
+\label{app:repro}
+The external dataset is UEyes v1, DOI \href{https://doi.org/10.5281/zenodo.8010312}{10.5281/zenodo.8010312}. The retained archive matches the official size and MD5; evaluation inputs and screenshots have separate integrity records. The manifest distinguishes saved coordinate JSON, separately retained pre-parsing response messages, missing/empty cases and recollected data. Files indexed as ``raw'' contain \texttt{response.choices[0].message.content}, after the configured service and response-healing step but before the client parser. This additional copy supports replaying the client parser on the same returned values. April coordinate results remain available after clamping, without a separate pre-clamping copy. Request code records the prompts, configured identifiers and settings, including the absence of a specified generation seed. Exact call times, request payload logs and per-call serving records were not retained.
+
+All revision analyses use existing predictions. Re-querying present-day services would produce new observations rather than recover the missing records. Some results were affected by evaluation implementation: the map reconstruction and display-unit kernel were corrected, and AUC now handles ties exactly. These changes are applied consistently to the reported tables and sensitivity analyses. The supplied manifests and machine-readable tables separate the revised results from historical analyses. The accompanying reviewer supplement includes the retention inventory, coordinate predictions, available response messages and detailed results.
+
+\end{document}

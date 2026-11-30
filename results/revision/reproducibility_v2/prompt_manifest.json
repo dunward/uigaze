@@ -1,0 +1,20 @@
+[
+  {
+    "variant": "base",
+    "path": "prompts/base.txt",
+    "sha256": "48cf13a8d7ed81358255201832fd871e4e060e83978897023475aff10f225f85",
+    "provenance": "retained source strings; actual per-request payloads not retained"
+  },
+  {
+    "variant": "free_n",
+    "path": "prompts/free_n.txt",
+    "sha256": "d31aa42a2c016bdafbeba5e09d0a3189e5445477ceb89947186d63b1245870a1",
+    "provenance": "retained source strings; actual per-request payloads not retained"
+  },
+  {
+    "variant": "first1s",
+    "path": "prompts/first1s.txt",
+    "sha256": "d837c51d1c1bbad030835f58a011d0a57d7d1a37aa264d6a334ce9926323905b",
+    "provenance": "retained source strings; actual per-request payloads not retained"
+  }
+]

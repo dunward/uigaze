@@ -1,0 +1,26 @@
+{
+  "submission": 9766,
+  "baseline_pdf_sha256": "25da81b0d8be7817715c7ccc83891854e6582cfdd64aac729e5ba48f6054d17f",
+  "clean_pages": 21,
+  "tracked_revised_pages": 21,
+  "tracked_comparison_pages": 23,
+  "response_pages": 2,
+  "abstract_words": 141,
+  "files": {
+    "pcs-text/abstract.txt": "fad3c7c1028d3a304b87cc3fb73ca78d262a052d04b0e0ac3b790b5c7d1341b8",
+    "pcs-text/response-short.txt": "c01f1f5834002837a126373dfa8440d9364378c48378ea07e9959423b8e95543",
+    "pcs-text/response.txt": "d16d47e98622eaeca1e8b55a7758dc3eabcff950976f2684236cc77d587f0f81",
+    "upload/01-clean.pdf": "1fd6b4c800f1aa32d877077822001eb70c4e356946e53e71d4081ac30fb5f273",
+    "upload/02-tracked.pdf": "1fa450751cc76a14e118a87a03ac3500b81793f82a3742646bdd2f6835c0ecbf",
+    "upload/03-response.pdf": "461370c220494e2c87de9f4d3d8d89c4bb134623275f6317c9a50ca3a11fe6f1",
+    "upload/04-supplement.zip": "25c278da7179e133afe17fbad646d9ca071d9d65569c6de2068eb5fd52117e23",
+    "pcs-text/figure-table-descriptions.txt": "74f42089a42f38ef1c50ff330087977df5c37c5ec3b0fa1e014e8cd8d26d2c6d",
+    "pcs-text/ethics-study-facts.txt": "e35888b28828f9b0acd8f0fe40daea40fb2783969eab0a92b1eb273810e208b5",
+    "pcs-text/references.txt": "cc8c191bf1b4a6ac7c49cd8c84f1c4f30c2c27a7583bb506d68769638aefe54e",
+    "optional-source/anonymous-manuscript-source.zip": "164be59c03e45d3424781428c21e7e5534b2a9548a3c48cbc978962b8ef6b264",
+    "upload/05-tracked-source.zip": "c52386fe0f762c995d6a34917a49c9f821185b91a7a56480b36f07c91679f9ef",
+    "pcs-text/supplement-description.txt": "cfbb37f2f100dd55dd97bbd621c22ae738933aee8e0a7c5adead3a4f63f0f2cf"
+  },
+  "last_checked": "2026-11-30",
+  "verified_baseline": "Author-supplied download of original PCS submission"
+}

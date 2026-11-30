@@ -1,0 +1,50 @@
+Response to the Associate Chair and reviewers
+CHI 2027 Papers | Submission 9766 | UIGaze
+
+Thank you for identifying where our comparisons and interpretations needed revision. We reanalyzed the retained predictions and human fixation records. Two findings changed in particular. GPT-5.4's standing relative to the spatial prior varies with kernel width, and web interfaces have the lowest mean agreement for both humans and models in the matched seven-second comparison. We address the six required changes in the order of the meta-review. Locations refer to the clean manuscript.
+
+1. Spatial priors and kernel width (R3)
+
+We now express the primary Gaussian width in display pixels and convert it to each screenshot's native resolution. At each viewing duration, the category and global priors are averages of other images' human maps, excluding the image being scored. We varied the model-map width across 20, 40 and 60 display pixels on the same 199 images with a first run for all nine models, keeping human targets and priors fixed. The supplement gives CC, SIM, KL, NSS, AUC and both prior-controlled correlations, with paired contrasts where defined and pointwise 95% intervals.
+
+R3's concern changed our conclusion. For GPT-5.4 at seven seconds, the model-minus-category-prior difference in raw CC on this subset was -0.033 at 40 pixels (95% interval -0.061 to -0.005) and +0.034 at 60 pixels (0.005 to 0.062). We removed the general claim that the model falls below the prior. All nine models retain positive mean alignment after category-prior control.
+
+See Sections 3.2, 3.4-3.5 and 4.1, Tables 2-3 and 12-13, and Appendix B.
+
+2. Comparable human and model targets (R2, R3)
+
+We matched the UEyes map producer's valid gaze coordinates, display-to-image mapping, time windows and fixation-duration weights. These changes raised agreement between our reconstructed and released human maps from 0.8024 to 0.99996 on the original 30-image check. Excluding the 12 images with reconstruction CC below 0.99 at any duration preserved the main model-human and duration findings.
+
+On 1,942 images, each model and one participant half now predict the same held-out half. Intervals resample images within UI category and select among five recorded participant partitions per image. At seven seconds, category-controlled CC was 0.283 for GPT-5.4 and 0.495 for the other human half. We report inter-observer consistency directly and removed the percentage-of-human-ceiling interpretation.
+
+See Sections 3.4-3.5 and 4.2, Table 4, Figure 1 and Appendix B.
+
+3. Prompt effects, duration and human agreement (R1, R2, R3)
+
+We report paired, model-specific prompt comparisons using category-controlled CC. Across all three prompts, GPT-5.4 and Claude Opus each scored higher against successively longer cumulative maps on their 200 matched images. Relative to the base prompt, requesting first-second gaze changed the seven-minus-one-second gap by +0.002 for GPT (-0.013 to 0.017) and +0.010 for Claude (-0.001 to 0.021). We report Qwen's 86 complete cases separately. We limited our conclusion to the tested prompts and cumulative maps. Longer windows contain more observations, and shared targets can contribute to the association between human agreement and model scores. Explanations involving early processing or a shared attention mechanism remain hypotheses.
+
+See Sections 4.3-4.4, 4.6 and 5.2-5.3, Tables 5-7 and 9, and Figure 1.
+
+4. Web interfaces, AUC and practical claims (R2, R3)
+
+Using the same held-out targets and category-controlled CC, web had the lowest seven-second mean for human observers and all nine models. Human agreement was 0.426 on web, 0.499 on desktop, 0.568 on mobile and 0.486 on posters. All three human web contrasts had intervals below zero. Several model contrasts included zero, and we withdrew the claim of a web-specific human-model dissociation.
+
+We corrected AUC to compare each marked fixation pixel with nonfixated pixels and give ties half credit. A constant map scores 0.5. With the revised maps and evaluation, UI-TARS scored 0.568 on AUC (0.565 to 0.572) and had the lowest category-controlled CC of the tested models (0.090). We removed the anti-prediction claim and the comparison of domain training with model scale. The proposed design application is now explicitly a hypothesis for a future study with measured design outcomes.
+
+See Sections 3.5, 4.1, 4.5 and 5.4-5.5, Table 8, Figure 2 and Section 6.
+
+5. Retained materials, prompts and collection history (R2, R3)
+
+The accompanying supplement includes the inventory, exact prompt strings from the collection code, configured model identifiers, request settings, and collection and recollection months. We retain 53,435 nonempty full-study coordinate JSON predictions out of 53,460 planned. The April client converted each coordinate and intensity to a number, clamped it to [0,1], and saved the resulting point list. These files support rescoring. An endpoint alone cannot establish whether the returned value was clipped.
+
+For the August recollection of Gemini Pro, Gemini Flash Lite and UI-TARS, 17,807 messages were also saved before client-side parsing. Replaying the parser reproduced all corresponding saved point lists. The April, pilot and ablation collections retained processed coordinate results without separate pre-parsing messages. The inventory distinguishes missing predictions, empty arrays and pre-parsing-message coverage. We report collection months and source settings, including that no generation seed was specified. Exact call times and per-request serving records were unavailable.
+
+See Sections 3.2-3.3, 3.6, 4.7 and 6, Table 1, Appendices A, C and D, and the supplement.
+
+6. Empirical contribution and presentation (R1, R2, R3)
+
+We rewrote the abstract and introduction around the empirical question of how closely prompted VLMs predict UI gaze. The related work credits prior studies for spatial priors, human references, and coordinate-based gaze elicitation. Our UI-specific findings include the matched web result above and a measurable effect of interpreting VLM coordinates. For example, on identical August Gemini Flash Lite responses, scale-aware processing raised seven-second CC by 0.229 relative to filtered clamping. We report across-month differences separately.
+
+We shortened repeated methodological defenses, grouped qualifications with the comparisons they affect, and rewrote the discussion around the observed findings. Revised tables, captions and figure descriptions specify the target, metric and uncertainty. Figure 1 separates full-pool and held-out targets, Figure 2 shows human and model category means on one metric, and Figure 4 displays the same run used to score each example.
+
+See the abstract, Sections 1-2, 4.7-4.8 and 5-7, and Figures 1-4.

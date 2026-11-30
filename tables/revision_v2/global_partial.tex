@@ -1,0 +1,23 @@
+\begin{table}[tbp]
+\centering
+\caption{Released-target partial CC at 7s under global and category priors (1,965 images). Both priors exclude the current image and use the same cumulative duration.}
+\label{tab:globalpartial}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Global prior control & Category prior control \\
+\midrule
+GPT-5.4 & \numci{0.327}{0.320}{0.335} & \numci{0.319}{0.312}{0.326} \\
+Gemini 3.1 Pro & \numci{0.298}{0.291}{0.306} & \numci{0.291}{0.283}{0.299} \\
+Gemini Flash Lite & \numci{0.297}{0.289}{0.305} & \numci{0.290}{0.282}{0.298} \\
+Qwen 3.5 Plus & \numci{0.268}{0.260}{0.275} & \numci{0.261}{0.254}{0.269} \\
+Qwen 3.5 Flash & \numci{0.244}{0.237}{0.252} & \numci{0.239}{0.231}{0.247} \\
+Claude Opus 4.6 & \numci{0.230}{0.221}{0.238} & \numci{0.223}{0.214}{0.232} \\
+Claude Sonnet 4.6 & \numci{0.196}{0.188}{0.203} & \numci{0.189}{0.182}{0.197} \\
+GPT-5.4-mini & \numci{0.194}{0.187}{0.202} & \numci{0.187}{0.180}{0.194} \\
+UI-TARS 1.5 & \numci{0.091}{0.083}{0.098} & \numci{0.090}{0.082}{0.097} \\
+\bottomrule
+\end{tabular}
+\end{table}

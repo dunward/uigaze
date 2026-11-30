@@ -1,0 +1,23 @@
+\begin{table}[tbp]
+\centering
+\caption{Category-controlled alignment with cumulative released maps on the same 1,965 images. The same prediction is evaluated at all three durations; values are means and image-bootstrap 95\% intervals.}
+\label{tab:duration}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & 1s & 3s & 7s \\
+\midrule
+GPT-5.4 & \numci{0.129}{0.123}{0.135} & \numci{0.235}{0.228}{0.243} & \numci{0.319}{0.312}{0.326} \\
+Gemini 3.1 Pro & \numci{0.104}{0.098}{0.110} & \numci{0.196}{0.188}{0.203} & \numci{0.291}{0.283}{0.299} \\
+Gemini Flash Lite & \numci{0.110}{0.104}{0.116} & \numci{0.203}{0.196}{0.211} & \numci{0.290}{0.282}{0.298} \\
+Qwen 3.5 Plus & \numci{0.094}{0.088}{0.099} & \numci{0.176}{0.168}{0.183} & \numci{0.261}{0.254}{0.269} \\
+Qwen 3.5 Flash & \numci{0.085}{0.079}{0.091} & \numci{0.160}{0.153}{0.168} & \numci{0.239}{0.231}{0.247} \\
+Claude Opus 4.6 & \numci{0.104}{0.098}{0.111} & \numci{0.175}{0.167}{0.183} & \numci{0.223}{0.214}{0.232} \\
+Claude Sonnet 4.6 & \numci{0.072}{0.066}{0.077} & \numci{0.134}{0.127}{0.142} & \numci{0.189}{0.182}{0.197} \\
+GPT-5.4-mini & \numci{0.073}{0.068}{0.079} & \numci{0.131}{0.124}{0.138} & \numci{0.187}{0.180}{0.194} \\
+UI-TARS 1.5 & \numci{0.036}{0.030}{0.043} & \numci{0.075}{0.067}{0.082} & \numci{0.090}{0.082}{0.097} \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,18 @@
+\begin{table}[tbp]
+\centering
+\caption{Paired prompt differences in category-controlled CC (200 images per model). Intervals are pointwise 95\%; overlapping zero is not evidence of equivalence.}
+\label{tab:ablationeffects}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Contrast & 1s & 3s & 7s \\
+\midrule
+GPT-5.4 & \texttt{first1s} $-$ base & \numci{+0.007}{-0.006}{+0.020} & \numci{+0.022}{+0.007}{+0.037} & \numci{+0.009}{-0.006}{+0.025} \\
+GPT-5.4 & \texttt{free\_n} $-$ base & \numci{-0.012}{-0.027}{+0.002} & \numci{-0.007}{-0.024}{+0.010} & \numci{-0.025}{-0.042}{-0.008} \\
+Claude Opus 4.6 & \texttt{first1s} $-$ base & \numci{+0.010}{+0.000}{+0.021} & \numci{+0.016}{+0.005}{+0.027} & \numci{+0.020}{+0.009}{+0.032} \\
+Claude Opus 4.6 & \texttt{free\_n} $-$ base & \numci{+0.002}{-0.009}{+0.014} & \numci{-0.003}{-0.016}{+0.009} & \numci{-0.011}{-0.024}{+0.003} \\
+\bottomrule
+\end{tabular}
+\end{table}

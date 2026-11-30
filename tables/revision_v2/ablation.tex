@@ -1,0 +1,20 @@
+\begin{table}[tbp]
+\centering
+\caption{Model-specific prompt ablation: category-controlled CC, mean and 95\% interval, on 200 matched images per model. Each prompt condition has one retained response per image.}
+\label{tab:ablation}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Prompt & 1s & 3s & 7s \\
+\midrule
+GPT-5.4 & \texttt{base} & \numci{0.125}{0.105}{0.145} & \numci{0.220}{0.193}{0.246} & \numci{0.309}{0.283}{0.334} \\
+GPT-5.4 & \texttt{first1s} & \numci{0.132}{0.113}{0.151} & \numci{0.242}{0.219}{0.265} & \numci{0.318}{0.294}{0.341} \\
+GPT-5.4 & \texttt{free\_n} & \numci{0.112}{0.094}{0.131} & \numci{0.213}{0.188}{0.238} & \numci{0.284}{0.258}{0.308} \\
+Claude Opus 4.6 & \texttt{base} & \numci{0.108}{0.088}{0.129} & \numci{0.182}{0.158}{0.206} & \numci{0.229}{0.202}{0.256} \\
+Claude Opus 4.6 & \texttt{first1s} & \numci{0.119}{0.097}{0.140} & \numci{0.198}{0.173}{0.224} & \numci{0.249}{0.222}{0.276} \\
+Claude Opus 4.6 & \texttt{free\_n} & \numci{0.111}{0.090}{0.131} & \numci{0.179}{0.154}{0.204} & \numci{0.218}{0.192}{0.245} \\
+\bottomrule
+\end{tabular}
+\end{table}

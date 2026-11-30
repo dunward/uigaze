@@ -1,0 +1,23 @@
+\begin{table}[tbp]
+\centering
+\caption{Image-level Pearson correlations between human inter-observer CC and model alignment at 7s (1,942 images; mean across five splits). Both use the same B targets. The final column removes category means from both variables. Pointwise image-bootstrap 95\% intervals.}
+\label{tab:consensus}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & $r$ with CC & $r$ with $\mathrm{CC}_{\rm partial,cat}$ & After category adjustment \\
+\midrule
+GPT-5.4 & \numci{0.550}{0.520}{0.580} & \numci{0.476}{0.442}{0.509} & \numci{0.450}{0.414}{0.485} \\
+Gemini 3.1 Pro & \numci{0.424}{0.386}{0.459} & \numci{0.393}{0.355}{0.429} & \numci{0.347}{0.307}{0.385} \\
+Gemini Flash Lite & \numci{0.507}{0.474}{0.539} & \numci{0.450}{0.414}{0.484} & \numci{0.388}{0.349}{0.424} \\
+Qwen 3.5 Plus & \numci{0.502}{0.468}{0.534} & \numci{0.405}{0.368}{0.440} & \numci{0.358}{0.320}{0.395} \\
+Qwen 3.5 Flash & \numci{0.432}{0.395}{0.466} & \numci{0.369}{0.330}{0.406} & \numci{0.304}{0.264}{0.342} \\
+Claude Opus 4.6 & \numci{0.447}{0.411}{0.482} & \numci{0.382}{0.345}{0.418} & \numci{0.395}{0.358}{0.430} \\
+Claude Sonnet 4.6 & \numci{0.323}{0.283}{0.360} & \numci{0.283}{0.243}{0.321} & \numci{0.307}{0.267}{0.346} \\
+GPT-5.4-mini & \numci{0.448}{0.414}{0.481} & \numci{0.351}{0.313}{0.388} & \numci{0.353}{0.315}{0.389} \\
+UI-TARS 1.5 & \numci{0.190}{0.149}{0.230} & \numci{0.171}{0.128}{0.212} & \numci{0.182}{0.142}{0.220} \\
+\bottomrule
+\end{tabular}
+\end{table}

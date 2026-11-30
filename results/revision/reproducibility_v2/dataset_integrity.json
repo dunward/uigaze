@@ -1,0 +1,11 @@
+{
+  "archive": "data/UEyes_dataset.zip",
+  "archive_bytes": 12912746325,
+  "archive_md5": "c2d53e6af0a47e1f459416d6839ec2c1",
+  "archive_sha256": "3070a9ccf9fee5f9a7e1864e0956e8f86bfc31ed19a2fb5cf91bf53f3834d1b7",
+  "official_md5": "c2d53e6af0a47e1f459416d6839ec2c1",
+  "official_size": 12912746325,
+  "required_data_files_verified": 12435,
+  "archive_entry_check": "uncompressed size and CRC32; local SHA256 also matches frozen full_v2 manifest",
+  "mismatches": []
+}

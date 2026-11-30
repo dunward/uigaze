@@ -1,0 +1,28 @@
+\begin{table}[tbp]
+\centering
+\caption{Released-target alignment at 7s on 1,965 common images; mean and pointwise 95\% interval. Runs are averaged within image. Models are ordered by mean category-controlled CC; this ordering is descriptive. The human comparison uses a different target and is reported separately in Table~\ref{tab:human}.}
+\label{tab:overall}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Method & CC $\uparrow$ & $\mathrm{CC}_{\rm partial,cat}\uparrow$ & SIM $\uparrow$ & KL $\downarrow$ & NSS $\uparrow$ & AUC $\uparrow$ \\
+\midrule
+Global prior & \numci{0.391}{0.384}{0.398} & --- & \numci{0.507}{0.503}{0.511} & \numci{0.798}{0.787}{0.810} & \numci{0.660}{0.649}{0.671} & \numci{0.691}{0.688}{0.694} \\
+Category prior & \numci{0.403}{0.396}{0.410} & --- & \numci{0.512}{0.508}{0.516} & \numci{0.783}{0.773}{0.794} & \numci{0.683}{0.671}{0.694} & \numci{0.696}{0.693}{0.699} \\
+Center ($\sigma=0.35\min(H,W)$) & \numci{0.191}{0.181}{0.201} & --- & \numci{0.448}{0.444}{0.452} & \numci{1.082}{1.064}{1.101} & \numci{0.324}{0.308}{0.341} & \numci{0.594}{0.590}{0.599} \\
+Constant uniform & \numci{0.000}{0.000}{0.000} & --- & \numci{0.430}{0.426}{0.433} & \numci{1.018}{1.006}{1.030} & \numci{0.000}{0.000}{0.000} & \numci{0.500}{0.500}{0.500} \\
+Uniform random noise & \numci{0.000}{0.000}{0.000} & --- & \numci{0.398}{0.394}{0.401} & \numci{1.324}{1.312}{1.337} & \numci{0.000}{0.000}{0.001} & \numci{0.500}{0.500}{0.500} \\
+GPT-5.4 & \numci{0.389}{0.382}{0.396} & \numci{0.319}{0.312}{0.326} & \numci{0.490}{0.486}{0.493} & \numci{1.918}{1.888}{1.949} & \numci{0.706}{0.690}{0.723} & \numci{0.690}{0.687}{0.693} \\
+Gemini 3.1 Pro & \numci{0.318}{0.310}{0.325} & \numci{0.291}{0.283}{0.299} & \numci{0.417}{0.412}{0.422} & \numci{3.115}{3.040}{3.194} & \numci{0.598}{0.581}{0.615} & \numci{0.668}{0.664}{0.671} \\
+Gemini Flash Lite & \numci{0.330}{0.322}{0.337} & \numci{0.290}{0.282}{0.298} & \numci{0.429}{0.425}{0.432} & \numci{2.932}{2.881}{2.985} & \numci{0.614}{0.597}{0.631} & \numci{0.667}{0.663}{0.670} \\
+Qwen 3.5 Plus & \numci{0.323}{0.316}{0.330} & \numci{0.261}{0.254}{0.269} & \numci{0.452}{0.449}{0.455} & \numci{2.349}{2.311}{2.387} & \numci{0.592}{0.577}{0.608} & \numci{0.662}{0.659}{0.666} \\
+Qwen 3.5 Flash & \numci{0.286}{0.279}{0.293} & \numci{0.239}{0.231}{0.247} & \numci{0.406}{0.402}{0.410} & \numci{3.180}{3.117}{3.246} & \numci{0.527}{0.511}{0.543} & \numci{0.648}{0.644}{0.651} \\
+Claude Opus 4.6 & \numci{0.316}{0.308}{0.325} & \numci{0.223}{0.214}{0.232} & \numci{0.448}{0.444}{0.452} & \numci{2.478}{2.431}{2.526} & \numci{0.568}{0.550}{0.586} & \numci{0.664}{0.660}{0.667} \\
+Claude Sonnet 4.6 & \numci{0.247}{0.239}{0.254} & \numci{0.189}{0.182}{0.197} & \numci{0.415}{0.411}{0.419} & \numci{2.735}{2.687}{2.783} & \numci{0.454}{0.439}{0.471} & \numci{0.637}{0.634}{0.641} \\
+GPT-5.4-mini & \numci{0.259}{0.253}{0.266} & \numci{0.187}{0.180}{0.194} & \numci{0.436}{0.433}{0.439} & \numci{2.240}{2.208}{2.273} & \numci{0.476}{0.461}{0.491} & \numci{0.634}{0.630}{0.637} \\
+UI-TARS 1.5 & \numci{0.155}{0.148}{0.163} & \numci{0.090}{0.082}{0.097} & \numci{0.216}{0.211}{0.221} & \numci{6.715}{6.628}{6.801} & \numci{0.273}{0.259}{0.287} & \numci{0.568}{0.565}{0.572} \\
+\bottomrule
+\end{tabular}
+\end{table}

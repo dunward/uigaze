@@ -56,36 +56,29 @@ def compute_nss(pred: np.ndarray, fixation_map: np.ndarray) -> float:
 
 
 def compute_auc(pred: np.ndarray, fixation_map: np.ndarray) -> float:
-    """Area Under the ROC Curve (Judd variant).
+    """Exact ROC AUC: P(fixated > nonfixated) + 0.5 * P(equal).
 
-    Args:
-        pred: Predicted saliency map.
-        fixation_map: Binary fixation map.
+    Retains nonfixated-pixel negatives and one observation per marked pixel.
+    Ties receive half credit, so a constant map has AUC 0.5. This integrates
+    the full ROC, replacing the legacy positive-threshold Judd approximation.
+    The uint8 histogram path is algebraically identical to the rank path.
     """
-    fixation_locations = fixation_map.flatten() > 0
-    pred_flat = pred.flatten()
-
-    n_fixations = fixation_locations.sum()
-    if n_fixations == 0 or n_fixations == len(pred_flat):
+    values = pred.ravel()
+    mask = fixation_map.ravel() > 0
+    if pred.shape != fixation_map.shape:
+        raise ValueError("Prediction and fixation map shapes must match")
+    n_pos, n_neg = int(mask.sum()), int((~mask).sum())
+    if n_pos == 0 or n_neg == 0:
         return 0.5
-
-    pos_values = pred_flat[fixation_locations]
-    neg_values = pred_flat[~fixation_locations]
-
-    # Sort thresholds from predicted values at fixation points
-    thresholds = np.sort(pos_values)[::-1]
-
-    tp_rate = np.zeros(len(thresholds) + 2)
-    fp_rate = np.zeros(len(thresholds) + 2)
-    tp_rate[0], fp_rate[0] = 0.0, 0.0
-    tp_rate[-1], fp_rate[-1] = 1.0, 1.0
-
-    n_neg = len(neg_values)
-    neg_sorted = np.sort(neg_values)
-    tp_rate[1:-1] = np.arange(1, n_fixations + 1) / n_fixations
-    fp_rate[1:-1] = (n_neg - np.searchsorted(neg_sorted, thresholds, side="left")) / n_neg
-
-    return float(np.trapezoid(tp_rate, fp_rate))
+    if pred.dtype == np.uint8:
+        pos = np.bincount(values[mask], minlength=256).astype(np.float64)
+        neg = np.bincount(values[~mask], minlength=256).astype(np.float64)
+        below = np.cumsum(neg) - neg
+        return float(np.dot(pos, below + 0.5 * neg) / (n_pos * n_neg))
+    pos, neg = values[mask], np.sort(values[~mask])
+    left = np.searchsorted(neg, pos, side="left")
+    right = np.searchsorted(neg, pos, side="right")
+    return float(np.mean((left + right) / (2.0 * n_neg)))
 
 
 def compute_cc_partial(pred: np.ndarray, gt: np.ndarray, prior: np.ndarray) -> float:

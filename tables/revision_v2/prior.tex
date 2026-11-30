@@ -1,0 +1,19 @@
+\begin{table}[tbp]
+\centering
+\caption{GPT-5.4 minus each empirical prior at 7s (1,965 paired images). Pointwise 95\% intervals; positive favors the model except for KL, where lower is better.}
+\label{tab:prior}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Metric & Minus global prior & Minus category prior \\
+\midrule
+CC & \numci{-0.002}{-0.012}{+0.007} & \numci{-0.014}{-0.024}{-0.005} \\
+SIM & \numci{-0.017}{-0.022}{-0.013} & \numci{-0.022}{-0.027}{-0.018} \\
+KL & \numci{+1.120}{+1.089}{+1.151} & \numci{+1.135}{+1.105}{+1.166} \\
+NSS & \numci{+0.046}{+0.029}{+0.063} & \numci{+0.024}{+0.008}{+0.040} \\
+AUC & \numci{-0.001}{-0.005}{+0.003} & \numci{-0.006}{-0.010}{-0.003} \\
+\bottomrule
+\end{tabular}
+\end{table}
